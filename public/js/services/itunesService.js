@@ -43,7 +43,8 @@ export async function searchTracks(query, limit = 25) {
         artworkMedium: artwork(item.artworkUrl100, 600),
         artworkLarge: artwork(item.artworkUrl100, 1000),
         previewUrl: item.previewUrl || '',
-        explicit: Boolean(item.trackExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit')
+        explicit: Boolean(item.trackExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit'),
+        artistId: item.artistId || null
       });
       if (tracks.length >= limit) break;
     }

@@ -7,7 +7,11 @@ import { fetchLyrics as fetchLrclibLyrics, parseLrc } from './services/lrclibSer
 import { storageService } from './services/storageService.js';
 import { escapeHtml, formatTime } from './ui/dom.js';
 import { bindActionDelegation } from './ui/events.js';
-import { renderPlaylistCard } from './ui/renderers.js';
+import {
+  renderArtistAlbumCard,
+  renderArtistTrackRow,
+  renderPlaylistCard
+} from './ui/renderers.js';
 
       /* ======================================================================
          1. CONFIGURAÇÕES, CONSTANTES & ESTADO GLOBAL
@@ -61,7 +65,17 @@ import { renderPlaylistCard } from './ui/renderers.js';
         favorites: [],
         playlists: [],
         history: [],
-        currentView: 'explore',      // 'explore' | 'favorites' | 'history' | 'playlists' | 'playlist-detail'
+        currentView: 'explore',      // 'explore' | 'favorites' | 'history' | 'playlists' | 'playlist-detail' | 'artist'
+        artistPreviousView: 'explore',
+        artistDetails: null,
+        artistQuery: null,
+        artistAlbum: null,
+        selectedArtistAlbum: null,
+        artistRequestId: 0,
+        artistAlbumRequestId: 0,
+        artistAlbumLoading: false,
+        artistAlbumError: '',
+        artistError: '',
         activePlaylistId: null,
         activeChipQuery: DISCOVERY_CHIPS[0].query,
         activeDiscoveryCategory: DISCOVERY_CHIPS[0].category,
@@ -193,7 +207,9 @@ import { renderPlaylistCard } from './ui/renderers.js';
             durationSec: track.durationSec,
             artworkMedium: track.artworkMedium,
             artworkLarge: track.artworkLarge,
-            previewUrl: track.previewUrl || ''
+            previewUrl: track.previewUrl || '',
+            explicit: Boolean(track.explicit),
+            artistId: track.artistId || null
           };
         }
       };
@@ -513,6 +529,23 @@ import { renderPlaylistCard } from './ui/renderers.js';
             'rb-soul': 'Frank Ocean SZA'
           };
           return this.searchTracks(fallbackQueries[category] || 'Top Hits', 25);
+        },
+
+        async getArtistDetails({ id, name }) {
+          const baseUrl = state.settings.backendUrl.replace(/\/$/, '');
+          const params = new URLSearchParams(id ? { id } : { name });
+          const response = await fetch(`${baseUrl}/api/artist?${params.toString()}`, { cache: 'no-store' });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar o artista');
+          return data;
+        },
+
+        async getAlbumTracks(albumId) {
+          const baseUrl = state.settings.backendUrl.replace(/\/$/, '');
+          const response = await fetch(`${baseUrl}/api/album/${encodeURIComponent(albumId)}`, { cache: 'no-store' });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar o álbum');
+          return data;
         },
 
         // Busca metadados oficiais no iTunes Search API (sem necessidade de chave)
@@ -1427,8 +1460,8 @@ import { renderPlaylistCard } from './ui/renderers.js';
                     <img src="${this.escapeHtml(track.artworkMedium)}" class="w-11 h-11 rounded-xl object-cover border border-white/10" alt="">
                     <button data-history-play="${this.escapeHtml(track.trackId)}" class="min-w-0 flex-1 text-left">
                       <p class="text-xs font-semibold text-white truncate">${this.escapeHtml(track.title)}</p>
-                      <p class="text-[11px] text-white/45 truncate mt-0.5">${this.escapeHtml(track.artist)}</p>
                     </button>
+                    ${this.artistLinkMarkup(track.artist, track.artistId, 'text-[11px] text-white/45 truncate max-w-[38%]')}
                     <button data-history-remove="${this.escapeHtml(track.trackId)}" class="p-2 rounded-lg text-white/35 hover:text-white" title="Remover do histórico">
                       <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                     </button>
@@ -1539,7 +1572,7 @@ import { renderPlaylistCard } from './ui/renderers.js';
               <img src="${this.escapeHtml(track.artworkMedium)}" class="w-11 h-11 rounded-xl object-cover border border-white/10" alt="">
               <div class="min-w-0 flex-1">
                 <p class="text-xs font-semibold text-white truncate">${this.escapeHtml(track.title)}</p>
-                <p class="text-[11px] text-white/45 truncate mt-0.5">${this.escapeHtml(track.artist)}</p>
+                ${this.artistLinkMarkup(track.artist, track.artistId, 'block text-left text-[11px] text-white/45 truncate mt-0.5 max-w-full')}
               </div>
               <div class="queue-actions flex items-center shrink-0 relative z-[2] pointer-events-auto">${controls}</div>
             </div>`;
@@ -1854,7 +1887,7 @@ import { renderPlaylistCard } from './ui/renderers.js';
                     ${track.explicit ? '<span class="inline-flex mr-1 px-1 py-0.5 rounded border border-white/20 text-[9px] text-white/60">E</span>' : ''}
                     ${this.escapeHtml(track.title)}
                   </h3>
-                  <p class="text-xs text-white/55 truncate">${this.escapeHtml(track.artist)} • ${this.escapeHtml(track.album)}</p>
+                  <p class="text-xs text-white/55 truncate">${this.artistLinkMarkup(track.artist, track.artistId)} • ${this.escapeHtml(track.album)}</p>
                 </div>
                 <span class="font-mono-tech text-[10px] text-white/45 shrink-0">${this.formatTime(track.durationSec)}</span>
                 <div class="relative z-[2] flex items-center gap-1 pointer-events-auto opacity-100 md:opacity-0 md:group-hover:opacity-100 transition">
@@ -1913,9 +1946,7 @@ import { renderPlaylistCard } from './ui/renderers.js';
                     ${track.explicit ? '<span class="inline-flex align-middle mr-1 px-1 py-0.5 rounded border border-white/20 text-[9px] leading-none text-white/60" title="Conteúdo explícito">E</span>' : ''}
                     ${this.escapeHtml(track.title)}
                   </h3>
-                  <p class="text-xs text-white/55 truncate mt-0.5" title="${this.escapeHtml(track.artist)}">
-                    ${this.escapeHtml(track.artist)}
-                  </p>
+                  ${this.artistLinkMarkup(track.artist, track.artistId, 'block text-left text-xs text-white/55 truncate mt-0.5')}
                 </div>
 
                 <div class="mt-2.5 pt-2 border-t border-white/[0.06] flex items-center justify-between">
@@ -1999,6 +2030,160 @@ import { renderPlaylistCard } from './ui/renderers.js';
           });
         },
 
+        artistLinkMarkup(name, id = '', className = '') {
+          const safeName = this.escapeHtml(name || 'Artista desconhecido');
+          return `<button type="button" data-open-artist data-artist-id="${this.escapeHtml(id || '')}" data-artist-name="${safeName}" class="artist-link ${className}">${safeName}</button>`;
+        },
+
+        renderArtistSkeleton() {
+          return `<div class="space-y-5 animate-pulse">
+            <div class="glass-panel artist-skeleton rounded-3xl h-64"></div>
+            <div class="glass-panel artist-skeleton rounded-3xl h-80"></div>
+            <div class="glass-panel artist-skeleton rounded-3xl h-56"></div>
+          </div>`;
+        },
+
+        renderArtistView() {
+          const section = document.getElementById('artist-view');
+          const content = document.getElementById('artist-view-content');
+          if (!section || !content) return;
+
+          document.getElementById('section-header')?.classList.add('hidden');
+          document.getElementById('loading-grid')?.classList.add('hidden');
+          document.getElementById('tracks-grid')?.classList.add('hidden');
+          document.getElementById('empty-state')?.classList.add('hidden');
+          document.getElementById('mobile-playlists-view')?.classList.add('hidden');
+          section.classList.remove('hidden');
+
+          if (state.artistError) {
+            content.innerHTML = `<button type="button" data-artist-action="back" class="glass-chip px-3 py-2 rounded-xl text-xs text-white/75 mb-4"><i data-lucide="arrow-left" class="w-3.5 h-3.5 inline mr-1"></i>Voltar</button>
+              <div class="glass-panel rounded-3xl p-8 text-center">
+                <p class="text-sm text-white/70">${this.escapeHtml(state.artistError)}</p>
+                <button type="button" data-artist-action="retry" class="accent-btn px-4 py-2 rounded-xl text-xs mt-4">Tentar novamente</button>
+              </div>`;
+            lucide.createIcons({ root: content });
+            return;
+          }
+
+          const details = state.artistDetails;
+          if (!details) {
+            content.innerHTML = `<button type="button" data-artist-action="back" class="glass-chip px-3 py-2 rounded-xl text-xs text-white/75 mb-4"><i data-lucide="arrow-left" class="w-3.5 h-3.5 inline mr-1"></i>Voltar</button>${this.renderArtistSkeleton()}`;
+            lucide.createIcons({ root: content });
+            return;
+          }
+
+          const topTracks = details.topTracks || [];
+          const albums = details.albums || [];
+          const image = details.picture || 'https://placehold.co/800x500/10131c/64748b?text=Artista';
+          let albumTracksContent = '';
+          if (state.selectedArtistAlbum) {
+            if (state.artistAlbumLoading) {
+              albumTracksContent = `<div class="glass-panel artist-skeleton rounded-3xl h-64 mt-5"></div>`;
+            } else if (state.artistAlbumError) {
+              albumTracksContent = `<div class="glass-panel rounded-3xl p-5 mt-5 text-sm text-rose-200">${this.escapeHtml(state.artistAlbumError)}</div>`;
+            } else if (state.artistAlbum) {
+              const albumData = state.artistAlbum;
+              albumTracksContent = `<section class="glass-panel rounded-3xl p-4 md:p-5 mt-5">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                  <div class="min-w-0">
+                    <h3 class="text-lg font-bold text-white truncate">${this.escapeHtml(albumData.album?.title || state.selectedArtistAlbum.title)}</h3>
+                    <p class="text-xs text-white/45 mt-1">${(albumData.tracks || []).length} faixas</p>
+                  </div>
+                  <div class="flex gap-2 shrink-0">
+                    <button type="button" data-artist-action="play-album" class="accent-btn px-3 py-2 rounded-xl text-xs"><i data-lucide="play" class="w-3.5 h-3.5 inline mr-1"></i>Tocar álbum</button>
+                    <button type="button" data-artist-action="close-album" class="glass-chip p-2 rounded-xl text-white/70" title="Fechar álbum"><i data-lucide="x" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+                <div class="space-y-1">${(albumData.tracks || []).map((track, index) => renderArtistTrackRow(track, index, 'album')).join('') || '<p class="text-xs text-white/45 py-6 text-center">Nenhuma faixa disponível neste álbum.</p>'}</div>
+              </section>`;
+            }
+          }
+
+          content.innerHTML = `<button type="button" data-artist-action="back" class="glass-chip px-3 py-2 rounded-xl text-xs text-white/75 mb-4"><i data-lucide="arrow-left" class="w-3.5 h-3.5 inline mr-1"></i>Voltar</button>
+            <section class="artist-hero glass-panel relative overflow-hidden rounded-[2rem] min-h-64 md:min-h-80 p-6 md:p-10 flex items-end">
+              <img src="${this.escapeHtml(image)}" alt="" class="artist-hero-image">
+              <div class="relative max-w-2xl">
+                <p class="text-[10px] uppercase tracking-[0.22em] text-white/55 mb-2">ARTISTA</p>
+                <h1 class="text-3xl md:text-5xl font-black tracking-tight text-white">${this.escapeHtml(details.name)}</h1>
+                <div class="flex flex-wrap gap-2 mt-5">
+                  <button type="button" data-artist-action="play-popular" class="accent-btn px-4 py-2.5 rounded-2xl text-xs font-semibold" ${topTracks.length ? '' : 'disabled'}>
+                    <i data-lucide="play" class="w-4 h-4 inline mr-1 fill-current"></i>Tocar Populares
+                  </button>
+                  <button type="button" data-artist-action="add-all" class="glass-chip px-4 py-2.5 rounded-2xl text-xs font-semibold text-white/85" ${topTracks.length ? '' : 'disabled'}>
+                    <i data-lucide="list-plus" class="w-4 h-4 inline mr-1"></i>Adicionar à Fila
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section class="glass-panel rounded-3xl p-4 md:p-5 mt-5">
+              <div class="flex items-center justify-between gap-3 mb-3">
+                <h2 class="text-lg font-bold text-white">Top Músicas</h2>
+                <span class="text-[11px] text-white/40">Mais populares</span>
+              </div>
+              <div class="space-y-1">${topTracks.map((track, index) => renderArtistTrackRow(track, index)).join('') || '<p class="text-xs text-white/45 py-8 text-center">Nenhuma música popular encontrada.</p>'}</div>
+            </section>
+            <section class="mt-5">
+              <div class="flex items-center justify-between gap-3 mb-3">
+                <h2 class="text-lg font-bold text-white">Discografia</h2>
+                <span class="text-[11px] text-white/40">${albums.length} ${albums.length === 1 ? 'lançamento' : 'lançamentos'}</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">${albums.map((album) => renderArtistAlbumCard(album)).join('') || '<p class="text-xs text-white/45 col-span-full py-8 text-center">Discografia indisponível.</p>'}</div>
+            </section>
+            ${albumTracksContent}`;
+          lucide.createIcons({ root: content });
+        },
+
+        async openArtist({ id = '', name = '' } = {}) {
+          const artistId = String(id || '').trim();
+          const artistName = String(name || '').trim();
+          if (!artistId && !artistName) return;
+
+          if (state.currentView !== 'artist') state.artistPreviousView = state.currentView;
+          state.artistDetails = null;
+          state.artistQuery = { id: artistId, name: artistName };
+          state.artistAlbum = null;
+          state.selectedArtistAlbum = null;
+          state.artistAlbumLoading = false;
+          state.artistAlbumError = '';
+          state.artistError = '';
+          const requestId = ++state.artistRequestId;
+          this.switchView('artist');
+
+          try {
+            const details = await ApiService.getArtistDetails({ id: artistId, name: artistName });
+            if (requestId !== state.artistRequestId || state.currentView !== 'artist') return;
+            state.artistDetails = details;
+            this.renderArtistView();
+          } catch (error) {
+            if (requestId !== state.artistRequestId || state.currentView !== 'artist') return;
+            state.artistError = error.message || 'Não foi possível carregar a página do artista.';
+            this.renderArtistView();
+          }
+        },
+
+        async loadArtistAlbum(album) {
+          if (!album?.id) return;
+          state.selectedArtistAlbum = album;
+          state.artistAlbum = null;
+          state.artistAlbumLoading = true;
+          state.artistAlbumError = '';
+          const requestId = ++state.artistAlbumRequestId;
+          this.renderArtistView();
+          try {
+            const result = await ApiService.getAlbumTracks(album.id);
+            if (requestId !== state.artistAlbumRequestId || state.currentView !== 'artist') return;
+            state.artistAlbum = result;
+          } catch (error) {
+            if (requestId !== state.artistAlbumRequestId || state.currentView !== 'artist') return;
+            state.artistAlbumError = error.message || 'Não foi possível carregar as faixas do álbum.';
+          } finally {
+            if (requestId === state.artistAlbumRequestId && state.currentView === 'artist') {
+              state.artistAlbumLoading = false;
+              this.renderArtistView();
+            }
+          }
+        },
+
         switchView(viewName, playlistId = null) {
           state.currentView = viewName;
           state.activePlaylistId = playlistId;
@@ -2024,7 +2209,15 @@ import { renderPlaylistCard } from './ui/renderers.js';
           const subEl = document.getElementById('section-subtitle');
           const actionsEl = document.getElementById('section-actions');
           const mobilePlView = document.getElementById('mobile-playlists-view');
+          const artistView = document.getElementById('artist-view');
 
+          if (state.currentView === 'artist') {
+            this.renderArtistView();
+            return;
+          }
+
+          artistView?.classList.add('hidden');
+          document.getElementById('section-header')?.classList.remove('hidden');
           mobilePlView.classList.add('hidden');
           actionsEl.innerHTML = '';
 
@@ -2306,8 +2499,21 @@ import { renderPlaylistCard } from './ui/renderers.js';
           // Desktop footer
           document.getElementById('desktop-cover').src = track.artworkMedium;
           document.getElementById('desktop-title').textContent = track.title;
-          document.getElementById('desktop-artist').textContent = track.artist;
+          const desktopArtist = document.getElementById('desktop-artist');
+          desktopArtist.textContent = track.artist;
+          desktopArtist.dataset.openArtist = '';
+          desktopArtist.dataset.artistName = track.artist;
+          desktopArtist.dataset.artistId = track.artistId || '';
           document.getElementById('desktop-playing-eq').classList.remove('hidden');
+
+          const lyricsArtist = document.getElementById('desktop-lyrics-artist');
+          if (lyricsArtist) {
+            lyricsArtist.textContent = track.artist;
+            lyricsArtist.dataset.openArtist = '';
+            lyricsArtist.dataset.artistName = track.artist;
+            lyricsArtist.dataset.artistId = track.artistId || '';
+            lyricsArtist.classList.remove('hidden');
+          }
 
           // Mobile mini-player
           document.getElementById('mobile-mini-cover').src = track.artworkMedium;
@@ -2317,7 +2523,12 @@ import { renderPlaylistCard } from './ui/renderers.js';
           // Fullscreen player
           document.getElementById('fs-cover-img').src = track.artworkLarge;
           document.getElementById('fs-title').textContent = track.title;
-          document.getElementById('fs-artist').textContent = `${track.artist} • ${track.album}`;
+          const fullscreenArtist = document.getElementById('fs-artist');
+          fullscreenArtist.textContent = track.artist;
+          fullscreenArtist.dataset.openArtist = '';
+          fullscreenArtist.dataset.artistName = track.artist;
+          fullscreenArtist.dataset.artistId = track.artistId || '';
+          document.getElementById('fs-album').textContent = track.album ? `• ${track.album}` : '';
 
           // Mini-player flutuante
           const miniCover = document.getElementById('mini-player-cover');
@@ -2496,6 +2707,89 @@ import { renderPlaylistCard } from './ui/renderers.js';
          8. INICIALIZAÇÃO DE EVENTOS & PWA (MANIFEST + SERVICE WORKER)
          ====================================================================== */
       function bindEvents() {
+        document.addEventListener('click', (event) => {
+          const link = event.target.closest('[data-open-artist]');
+          if (!link) return;
+          event.preventDefault();
+          event.stopPropagation();
+          void UI.openArtist({
+            id: link.dataset.artistId || '',
+            name: link.dataset.artistName || link.textContent.trim()
+          });
+        }, true);
+
+        const artistView = document.getElementById('artist-view');
+        artistView?.addEventListener('click', (event) => {
+          const trackAction = event.target.closest('[data-artist-track-action]');
+          if (trackAction) {
+            event.preventDefault();
+            event.stopPropagation();
+            const sourceTracks = trackAction.dataset.trackSource === 'album'
+              ? state.artistAlbum?.tracks || []
+              : state.artistDetails?.topTracks || [];
+            const track = sourceTracks[Number(trackAction.dataset.trackIndex)];
+            if (!track) return;
+            if (trackAction.dataset.artistTrackAction === 'play') {
+              AudioEngine.playNow(track, sourceTracks);
+            } else if (trackAction.dataset.artistTrackAction === 'favorite') {
+              UI.toggleFavorite(track);
+              trackAction.classList.toggle('text-rose-400');
+            } else if (trackAction.dataset.artistTrackAction === 'playlist') {
+              UI.openAddToPlaylistModal(track);
+            }
+            return;
+          }
+
+          const albumButton = event.target.closest('[data-artist-album]');
+          if (albumButton) {
+            event.preventDefault();
+            void UI.loadArtistAlbum(
+              (state.artistDetails?.albums || []).find((album) => album.id === albumButton.dataset.artistAlbum)
+            );
+            return;
+          }
+
+          const action = event.target.closest('[data-artist-action]')?.dataset.artistAction;
+          if (!action) return;
+          event.preventDefault();
+          if (action === 'back') {
+            UI.switchView(state.artistPreviousView || 'explore');
+          } else if (action === 'retry') {
+            void UI.openArtist(state.artistQuery || {});
+          } else if (action === 'play-popular') {
+            const tracks = state.artistDetails?.topTracks || [];
+            if (tracks.length) AudioEngine.playNow(tracks[0], tracks);
+          } else if (action === 'add-all') {
+            const tracks = state.artistDetails?.topTracks || [];
+            const queuedIds = new Set([
+              ...state.priorityQueue,
+              ...state.queue,
+              ...(state.currentTrack ? [state.currentTrack] : [])
+            ].map((track) => track.trackId));
+            const additions = [];
+            for (const track of tracks) {
+              const cleanTrack = Storage.sanitizeTrackMetadata(track);
+              if (!cleanTrack.trackId || queuedIds.has(cleanTrack.trackId)) continue;
+              queuedIds.add(cleanTrack.trackId);
+              additions.push(cleanTrack);
+            }
+            state.queue.push(...additions);
+            Storage.saveQueue();
+            UI.renderQueueDrawer();
+            UI.showToast(additions.length ? 'Músicas populares adicionadas à fila' : 'As músicas já estão na fila');
+          } else if (action === 'close-album') {
+            state.selectedArtistAlbum = null;
+            state.artistAlbum = null;
+            state.artistAlbumLoading = false;
+            state.artistAlbumError = '';
+            state.artistAlbumRequestId += 1;
+            UI.renderArtistView();
+          } else if (action === 'play-album') {
+            const tracks = state.artistAlbum?.tracks || [];
+            if (tracks.length) AudioEngine.playNow(tracks[0], tracks);
+          }
+        });
+
         // Navegação Sidebar Desktop
         document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
           btn.addEventListener('click', () => UI.switchView(btn.getAttribute('data-view')));

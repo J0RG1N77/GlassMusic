@@ -2,6 +2,59 @@
 button, input { font: inherit; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 
+.artist-link {
+  cursor: pointer;
+  transition: color 0.18s ease, text-decoration-color 0.18s ease;
+}
+
+.artist-link:hover {
+  color: white;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--accent-rgb), 0.75);
+  text-underline-offset: 3px;
+}
+
+.artist-hero {
+  isolation: isolate;
+  background:
+    linear-gradient(90deg, rgba(5, 5, 7, 0.96) 4%, rgba(5, 5, 7, 0.78) 50%, rgba(5, 5, 7, 0.3)),
+    linear-gradient(0deg, rgba(5, 5, 7, 0.7), transparent 70%);
+}
+
+.artist-hero-image {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: min(58%, 460px);
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  opacity: 0.62;
+  mask-image: linear-gradient(90deg, transparent, black 38%);
+}
+
+.artist-skeleton {
+  background: linear-gradient(100deg, rgba(255,255,255,.055) 25%, rgba(255,255,255,.12) 45%, rgba(255,255,255,.055) 65%);
+  background-size: 220% 100%;
+  animation: artist-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.artist-track-row {
+  transition: background-color 0.18s ease;
+}
+
+.artist-album-card img {
+  transition: transform 0.3s ease;
+}
+
+.artist-album-card:hover img {
+  transform: scale(1.04);
+}
+
+@keyframes artist-skeleton-shimmer {
+  to { background-position: -220% 0; }
+}
+
 #queue-drawer.open {
   transform: translateX(0);
 }

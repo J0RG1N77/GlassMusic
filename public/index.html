@@ -251,6 +251,10 @@
             </div>
           </div>
 
+          <section id="artist-view" class="hidden pb-8" aria-live="polite">
+            <div id="artist-view-content"></div>
+          </section>
+
           <!-- Estado de Carregamento (Skeletons de Vidro) -->
           <div id="loading-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 md:gap-4">
             <!-- Gerado via JS -->
@@ -292,7 +296,10 @@
             <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <i data-lucide="mic-2" class="w-4 h-4 accent-text"></i>
-                <span class="text-sm font-semibold text-white">Letra da Música</span>
+                <div>
+                  <span class="text-sm font-semibold text-white">Letra da Música</span>
+                  <button id="desktop-lyrics-artist" type="button" class="artist-link hidden block text-[11px] text-white/45"></button>
+                </div>
               </div>
               <div class="flex items-center gap-2">
                 <span id="desktop-lyrics-badge" class="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded-full bg-white/10 text-white/65">LRCLIB</span>
@@ -336,7 +343,7 @@
             <i data-lucide="list-plus" class="w-4 h-4"></i>
           </button>
         </div>
-        <p id="desktop-artist" class="text-xs text-white/55 truncate mt-0.5">Escolha uma música para tocar</p>
+        <button id="desktop-artist" type="button" class="artist-link block text-left text-xs text-white/55 truncate mt-0.5">Escolha uma música para tocar</button>
         <!-- Selo Técnico Discreto da Qualidade Real do Áudio -->
         <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10">
           <span id="tech-badge-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -523,7 +530,10 @@
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0 flex-1">
           <h2 id="fs-title" class="text-xl sm:text-2xl font-bold text-white truncate">Nenhuma faixa</h2>
-          <p id="fs-artist" class="text-sm text-white/60 truncate mt-0.5">Artista desconhecido</p>
+          <div class="flex items-center gap-1 min-w-0 mt-0.5">
+            <button id="fs-artist" type="button" class="artist-link text-sm text-white/60 truncate">Artista desconhecido</button>
+            <span id="fs-album" class="text-sm text-white/40 truncate"></span>
+          </div>
         </div>
         <button id="btn-fs-fav" class="glass-chip p-3 rounded-2xl text-white/70 hover:text-rose-400 shrink-0">
           <i data-lucide="heart" class="w-5 h-5"></i>
