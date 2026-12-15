@@ -51,6 +51,9 @@ export function renderArtistTrackRow(track, index, source = 'top') {
       <button type="button" data-artist-track-action="favorite" data-track-source="${source}" data-track-index="${index}" class="p-2 rounded-lg text-white/45 hover:text-rose-400 hover:bg-white/10" title="Favoritar">
         <i data-lucide="heart" class="w-3.5 h-3.5"></i>
       </button>
+      <button type="button" data-artist-track-action="queue" data-track-source="${source}" data-track-index="${index}" class="p-2 rounded-lg text-white/45 hover:text-white hover:bg-white/10" title="Adicionar esta faixa à fila">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+      </button>
       <button type="button" data-artist-track-action="playlist" data-track-source="${source}" data-track-index="${index}" class="p-2 rounded-lg text-white/45 hover:text-white hover:bg-white/10" title="Adicionar à playlist">
         <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
       </button>

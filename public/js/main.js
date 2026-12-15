@@ -2734,6 +2734,8 @@ import {
             } else if (trackAction.dataset.artistTrackAction === 'favorite') {
               UI.toggleFavorite(track);
               trackAction.classList.toggle('text-rose-400');
+            } else if (trackAction.dataset.artistTrackAction === 'queue') {
+              AudioEngine.addToQueue(track);
             } else if (trackAction.dataset.artistTrackAction === 'playlist') {
               UI.openAddToPlaylistModal(track);
             }
@@ -2761,22 +2763,18 @@ import {
             if (tracks.length) AudioEngine.playNow(tracks[0], tracks);
           } else if (action === 'add-all') {
             const tracks = state.artistDetails?.topTracks || [];
-            const queuedIds = new Set([
-              ...state.priorityQueue,
-              ...state.queue,
-              ...(state.currentTrack ? [state.currentTrack] : [])
-            ].map((track) => track.trackId));
-            const additions = [];
-            for (const track of tracks) {
-              const cleanTrack = Storage.sanitizeTrackMetadata(track);
-              if (!cleanTrack.trackId || queuedIds.has(cleanTrack.trackId)) continue;
-              queuedIds.add(cleanTrack.trackId);
-              additions.push(cleanTrack);
+            const additions = tracks.map((track) => Storage.sanitizeTrackMetadata(track));
+            const artistName = state.artistDetails?.name || 'Artista';
+            const count = additions.length;
+            if (!count) {
+              UI.showToast(`Nenhuma faixa popular de ${artistName} disponível para adicionar`, 'error');
+              return;
             }
             state.queue.push(...additions);
             Storage.saveQueue();
             UI.renderQueueDrawer();
-            UI.showToast(additions.length ? 'Músicas populares adicionadas à fila' : 'As músicas já estão na fila');
+            const countLabel = `${count} ${count === 1 ? 'música' : 'músicas'}`;
+            UI.showToast(`${countLabel} de ${artistName} adicionada${count === 1 ? '' : 's'} à fila`, 'success');
           } else if (action === 'close-album') {
             state.selectedArtistAlbum = null;
             state.artistAlbum = null;
