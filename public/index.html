@@ -122,7 +122,7 @@
             </div>
             <div>
               <h1 class="font-bold text-base tracking-tight text-white leading-tight">Glass Music</h1>
-              <span class="text-[11px] font-medium text-white/50 tracking-wider uppercase">Hi-Fi Glass PWA</span>
+              <span id="sidebar-product-tag" class="text-[11px] font-medium text-white/50 tracking-wider uppercase">HI-FI GLASS PWA</span>
               <span id="app-version-sidebar" class="block text-[10px] font-mono-tech text-white/40 tracking-wide">v—</span>
             </div>
           </div>
@@ -166,12 +166,12 @@
           <!-- Playlists renderizadas dinamicamente via JS -->
         </div>
 
-        <!-- Status Discreto do Backend Node.js -->
+        <!-- Status da conexão de áudio -->
         <div class="p-3 border-t border-white/10">
           <button id="btn-backend-pill-sidebar" class="w-full glass-chip rounded-2xl px-3 py-2 flex items-center justify-between text-left">
             <div class="flex items-center gap-2 min-w-0">
               <span id="backend-dot-sidebar" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-              <span id="backend-label-sidebar" class="text-xs text-white/75 truncate">Verificando Proxy...</span>
+              <span id="backend-label-sidebar" class="text-xs text-white/75 truncate">Conectando áudio...</span>
             </div>
             <i data-lucide="settings-2" class="w-3.5 h-3.5 text-white/45 shrink-0"></i>
           </button>
@@ -683,26 +683,31 @@
           </button>
         </div>
 
-        <!-- 4. Servidor Proxy Node.js (Extração de Áudio Puro) -->
-        <div class="glass-panel rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <label for="input-backend-url" class="text-xs font-semibold uppercase tracking-wider text-white/75 flex items-center gap-1.5">
-              <i data-lucide="server" class="w-3.5 h-3.5 accent-text"></i>
-              <span>Servidor Proxy Node.js</span>
-            </label>
-            <span id="modal-backend-status" class="text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Verificando...</span>
+        <details class="glass-panel rounded-2xl overflow-hidden">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5 text-sm font-semibold text-white/75">
+            <span>Configurações Avançadas de Conexão</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-white/45 transition-transform"></i>
+          </summary>
+          <div class="space-y-3 border-t border-white/10 p-4">
+            <div class="flex items-center justify-between">
+              <label for="input-backend-url" class="text-xs font-semibold text-white/75 flex items-center gap-1.5">
+                <i data-lucide="server" class="w-3.5 h-3.5 accent-text"></i>
+                <span>Endereço da conexão de áudio</span>
+              </label>
+              <span id="modal-backend-status" class="text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Conectando...</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="input-backend-url" type="url" value="" placeholder="Usar a origem atual em HTTPS"
+                     class="flex-1 bg-black/35 text-xs font-mono-tech text-white px-3 py-2.5 rounded-xl border border-white/15 focus:border-white/40 focus:outline-none" />
+              <button id="btn-test-backend" class="glass-chip px-3.5 py-2 rounded-xl text-xs font-semibold text-white shrink-0">
+                Testar
+              </button>
+            </div>
+            <p class="text-[11px] text-white/50 leading-relaxed">
+              Se a conexão de áudio HD não estiver disponível, o Glass Music usa automaticamente a prévia do catálogo.
+            </p>
           </div>
-          <div class="flex gap-2">
-            <input id="input-backend-url" type="url" value="" placeholder="Usar a origem atual em HTTPS"
-                   class="flex-1 bg-black/35 text-xs font-mono-tech text-white px-3 py-2.5 rounded-xl border border-white/15 focus:border-white/40 focus:outline-none" />
-            <button id="btn-test-backend" class="glass-chip px-3.5 py-2 rounded-xl text-xs font-semibold text-white shrink-0">
-              Testar
-            </button>
-          </div>
-          <p class="text-[11px] text-white/50 leading-relaxed">
-            Se o servidor Node.js local estiver offline, o Glass Music alterna automaticamente para a prévia oficial de alta qualidade do iTunes sem interromper sua experiência.
-          </p>
-        </div>
+        </details>
 
         <!-- 5. Selo Técnico Detalhado do Stream Atual -->
         <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between">

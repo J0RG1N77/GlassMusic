@@ -833,7 +833,7 @@ import {
             if (track.previewUrl) {
               this.startStream(track.previewUrl, 'preview');
             } else {
-              UI.showToast('Faixa indisponível sem o servidor Node.js ativo.', 'error');
+              UI.showToast('Esta faixa precisa de uma conexão de áudio HD para tocar.', 'error');
             }
           };
 
@@ -2591,19 +2591,19 @@ import {
 
           if (online === true) {
             dotSidebar.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_#34d399]';
-            lblSidebar.textContent = 'Node.js Proxy Ativo';
+            lblSidebar.textContent = 'Áudio HD Conectado';
             modalBadge.className = 'text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
-            modalBadge.textContent = 'ONLINE (STREAM PURO)';
+            modalBadge.textContent = 'ÁUDIO HD CONECTADO';
           } else if (online === false) {
             dotSidebar.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
-            lblSidebar.textContent = 'Modo Preview HQ (iTunes)';
+            lblSidebar.textContent = 'Modo Prévia';
             modalBadge.className = 'text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300';
-            modalBadge.textContent = 'OFFLINE (FALLBACK HQ)';
+            modalBadge.textContent = 'MODO PRÉVIA';
           } else {
             dotSidebar.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
-            lblSidebar.textContent = 'Verificando Proxy...';
+            lblSidebar.textContent = 'Conectando áudio...';
             modalBadge.className = 'text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300';
-            modalBadge.textContent = 'VERIFICANDO...';
+            modalBadge.textContent = 'CONECTANDO...';
           }
         },
 
@@ -2613,10 +2613,10 @@ import {
           let dotClass = 'w-1.5 h-1.5 rounded-full bg-white/40';
 
           if (state.activeStreamSource === 'proxy') {
-            label = 'OPUS 160kbps • 48kHz • Node Proxy';
+            label = 'OPUS 160kbps • 48kHz • Glass Engine';
             dotClass = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
           } else if (state.activeStreamSource === 'preview') {
-            label = 'AAC 256kbps • 44.1kHz • iTunes HQ';
+            label = 'AAC 256kbps • 44.1kHz • Prévia do Catálogo';
             dotClass = 'w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
           }
 
@@ -3137,7 +3137,7 @@ import {
           Storage.saveSettings();
           const ok = await ApiService.checkBackendHealth(url);
           UI.showToast(
-            ok ? 'Servidor Node.js Proxy conectado!' : 'Servidor offline. Usando fallback iTunes HQ.',
+            ok ? 'Áudio HD conectado!' : 'Conexão indisponível. Usando modo prévia.',
             ok ? 'success' : 'info'
           );
         });
@@ -3350,6 +3350,12 @@ function hideSplashScreen() {
 
 document.addEventListener('DOMContentLoaded', () => {
         Storage.load();
+  const productTag = document.getElementById('sidebar-product-tag');
+  if (productTag) {
+    productTag.textContent = window.electronAPI?.toggleMiniPlayer
+      ? 'HI-FI AUDIO ENGINE'
+      : 'HI-FI GLASS PWA';
+  }
   applyTheme(state.settings);
   ThemeEngine.applyAll();
         UI.renderAccentPresets();
