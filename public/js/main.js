@@ -232,21 +232,32 @@ import {
         applyAll() {
           const root = document.documentElement;
           const { accentColor, glassAlpha, glassBlur, oledMode, accentMode, atmosphereMode, frequencyVisualizer } = state.settings;
+          const activeAtmosphere = ['soft', 'immersive', 'aurora'].includes(atmosphereMode)
+            ? atmosphereMode
+            : 'soft';
 
           root.style.setProperty('--accent-color', accentColor);
           root.style.setProperty('--accent-rgb', this.hexToRgb(accentColor));
           root.style.setProperty('--glass-alpha', glassAlpha.toFixed(2));
           root.style.setProperty('--glass-blur', `${glassBlur}px`);
           root.style.setProperty('--bg-base', oledMode ? '#000000' : '#06070a');
+          document.body.dataset.atmosphere = activeAtmosphere;
+          document.body.dataset.oledMode = String(oledMode);
 
           const backdrop = document.getElementById('ambient-backdrop');
+          backdrop.dataset.atmosphere = activeAtmosphere;
           if (oledMode) {
             backdrop.classList.add('oled-hidden');
           } else {
             backdrop.classList.remove('oled-hidden');
           }
-          backdrop.classList.toggle('atmosphere-immersive', !oledMode && atmosphereMode === 'immersive');
-          backdrop.classList.toggle('atmosphere-aurora', !oledMode && atmosphereMode === 'aurora');
+          backdrop.classList.toggle('atmosphere-immersive', !oledMode && activeAtmosphere === 'immersive');
+          backdrop.classList.toggle('atmosphere-aurora', !oledMode && activeAtmosphere === 'aurora');
+          const fullscreenPlayer = document.getElementById('mobile-fullscreen-player');
+          if (fullscreenPlayer) {
+            fullscreenPlayer.dataset.atmosphere = activeAtmosphere;
+            fullscreenPlayer.dataset.oledMode = String(oledMode);
+          }
 
           // Atualiza visual dos controles do painel de personalização
           const alphaPct = Math.round(glassAlpha * 100);
@@ -279,7 +290,7 @@ import {
           }
 
           document.querySelectorAll('[data-atmosphere]').forEach(button => {
-            const active = button.dataset.atmosphere === atmosphereMode;
+            const active = button.dataset.atmosphere === activeAtmosphere;
             button.classList.toggle('active', active);
             button.setAttribute('aria-pressed', String(active));
             button.disabled = oledMode;

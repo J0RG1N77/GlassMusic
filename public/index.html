@@ -474,7 +474,7 @@
        Alternância fluida entre Capa HD (1000x1000) e Letra Sincronizada
        ======================================================================== -->
   <section id="mobile-fullscreen-player" class="closed fixed inset-0 z-50 flex flex-col justify-between overflow-hidden"
-           style="background: rgba(8, 10, 16, 0.72); backdrop-filter: blur(44px) saturate(185%); -webkit-backdrop-filter: blur(44px) saturate(185%); padding-top: max(1rem, var(--safe-top)); padding-bottom: max(1.25rem, var(--safe-bottom));">
+           style="padding-top: max(1rem, var(--safe-top)); padding-bottom: max(1.25rem, var(--safe-bottom));">
 
     <!-- Topo do Player Expansível -->
     <div class="px-5 flex items-center justify-between gap-3 shrink-0">
@@ -851,8 +851,7 @@
   </div>
 
   <div id="queue-backdrop" class="fixed inset-0 z-[52] bg-black/45 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity"></div>
-  <aside id="queue-drawer" class="fixed top-3 bottom-3 right-3 z-[53] w-[min(390px,calc(100vw-24px))] overflow-hidden rounded-3xl translate-x-[calc(100%+24px)] transition-transform duration-300"
-         style="background: rgba(12, 14, 22, 0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); box-shadow: -18px 0 55px rgba(0,0,0,0.55);">
+  <aside id="queue-drawer" class="fixed top-3 bottom-3 right-3 z-[53] w-[min(390px,calc(100vw-24px))] overflow-hidden rounded-3xl translate-x-[calc(100%+24px)] transition-transform duration-300">
     <div class="h-full flex flex-col">
       <div class="px-4 pt-4 pb-3 border-b border-white/[0.08] flex items-center justify-between">
         <h2 class="text-sm font-semibold text-white">Fila de reprodução</h2>
@@ -883,8 +882,7 @@
     </div>
   </aside>
 
-  <div id="track-options-menu" class="fixed z-[70] hidden min-w-48 rounded-2xl p-1.5"
-       style="background: rgba(18,20,30,0.96); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 18px 50px rgba(0,0,0,0.6);">
+  <div id="track-options-menu" class="fixed z-[70] hidden min-w-48 rounded-2xl p-1.5">
   </div>
 
   <!-- ========================================================================
