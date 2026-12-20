@@ -3,9 +3,7 @@ const artwork = (url, size) => url
   : `https://placehold.co/${size}x${size}/10131c/64748b?text=Glass+Music`;
 
 export async function searchTracks(query, limit = 25) {
-  const cleanQuery = String(query || '').trim();
-  if (!cleanQuery) return [];
-  const proxySearch = await fetch(`/api/search?q=${encodeURIComponent(cleanQuery)}&limit=${limit}`, {
+  const proxySearch = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=${limit}`, {
     cache: 'no-store'
   }).catch(() => null);
   if (proxySearch?.ok) {
@@ -13,7 +11,7 @@ export async function searchTracks(query, limit = 25) {
     if (Array.isArray(proxyData.tracks) && proxyData.tracks.length > 0) return proxyData.tracks;
   }
 
-  const encodedQuery = encodeURIComponent(cleanQuery);
+  const encodedQuery = encodeURIComponent(query);
   const responses = await Promise.allSettled([
     fetch(`https://itunes.apple.com/search?country=US&media=music&entity=song&limit=${limit}&explicit=Yes&term=${encodedQuery}`),
     fetch(`https://itunes.apple.com/search?country=BR&media=music&entity=song&limit=${limit}&explicit=Yes&term=${encodedQuery}`)
@@ -45,7 +43,8 @@ export async function searchTracks(query, limit = 25) {
         artworkMedium: artwork(item.artworkUrl100, 600),
         artworkLarge: artwork(item.artworkUrl100, 1000),
         previewUrl: item.previewUrl || '',
-        explicit: Boolean(item.trackExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit')
+        explicit: Boolean(item.trackExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit'),
+        artistId: item.artistId || null
       });
       if (tracks.length >= limit) break;
     }

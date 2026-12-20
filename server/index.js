@@ -10,7 +10,12 @@ import {
   pipeAudioStream,
   prefetchYouTubeStream
 } from './services/youtubeProxy.js';
-import { DISCOVERY_CATEGORIES, getDiscoveryCategory } from './services/discoveryService.js';
+import {
+  DISCOVERY_CATEGORIES,
+  getAlbumTracks,
+  getArtistDetails,
+  getDiscoveryCategory
+} from './services/discoveryService.js';
 
 dns.setDefaultResultOrder('ipv4first');
 
@@ -19,16 +24,13 @@ const app = express();
 const port = Number(process.env.PORT || 3001);
 
 export function getYtDlpPath() {
-  if (process.env.YTDLP_PATH) return process.env.YTDLP_PATH;
-  if (process.platform === 'win32') {
-    if (process.resourcesPath) {
-      const packagedPath = path.join(process.resourcesPath, 'bin', 'yt-dlp.exe');
-      if (existsSync(packagedPath)) return packagedPath;
-    }
-
-    const developmentPath = path.resolve(__dirname, '../desktop/bin/yt-dlp.exe');
-    if (existsSync(developmentPath)) return developmentPath;
+  if (process.resourcesPath) {
+    const packagedPath = path.join(process.resourcesPath, 'bin', 'yt-dlp.exe');
+    if (existsSync(packagedPath)) return packagedPath;
   }
+
+  const developmentPath = path.resolve(__dirname, '../desktop/bin/yt-dlp.exe');
+  if (process.platform === 'win32' && existsSync(developmentPath)) return developmentPath;
 
   return 'yt-dlp';
 }
@@ -160,7 +162,8 @@ app.get('/api/search', async (req, res) => {
           duration: durationSec,
           durationSec,
           previewUrl: item.preview || '',
-          explicit: Boolean(item.explicit_lyrics)
+          explicit: Boolean(item.explicit_lyrics),
+          artistId: item.artist?.id || null
         };
         byKey.set(key, track);
         tracks.push(track);
@@ -192,7 +195,8 @@ app.get('/api/search', async (req, res) => {
             duration: durationSec,
             durationSec,
             previewUrl: item.previewUrl || '',
-            explicit: Boolean(item.trackExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit')
+            explicit: Boolean(item.trackExplicitness === 'explicit' || item.contentAdvisoryRating === 'Explicit'),
+            artistId: item.artistId || null
           };
           byKey.set(key, track);
           tracks.push(track);
@@ -207,6 +211,34 @@ app.get('/api/search', async (req, res) => {
   } catch (error) {
     console.error('Falha em /api/search:', error);
     return res.status(502).json({ error: 'search_unavailable', message: error.message });
+  }
+});
+app.get('/api/artist', async (req, res) => {
+  const id = String(req.query.id || '').trim();
+  const name = String(req.query.name || '').trim();
+  if (!id && !name) return res.status(400).json({ error: 'artist_id_or_name_required' });
+  if (id && !/^\d+$/.test(id)) return res.status(400).json({ error: 'invalid_artist_id' });
+
+  try {
+    const artist = await getArtistDetails({ id, name });
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    return res.json(artist);
+  } catch (error) {
+    console.error('Falha em /api/artist:', error);
+    return res.status(502).json({ error: 'artist_unavailable', message: error.message });
+  }
+});
+app.get('/api/album/:id', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+  if (!/^\d+$/.test(id)) return res.status(400).json({ error: 'invalid_album_id' });
+
+  try {
+    const album = await getAlbumTracks(id);
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    return res.json(album);
+  } catch (error) {
+    console.error('Falha em /api/album:', error);
+    return res.status(502).json({ error: 'album_unavailable', message: error.message });
   }
 });
 app.get('/api/discover', async (req, res) => {
@@ -318,7 +350,9 @@ app.get('/api/autoplay', async (req, res) => {
         artworkLarge: (track.album?.cover_xl || track.album?.cover_big || 'https://placehold.co/1000x1000/10131c/64748b?text=Glass+Music'),
         duration: `${Math.floor((Number(track.duration) || 180) / 60)}:${String((Number(track.duration) || 180) % 60).padStart(2, '0')}`,
         durationSec: Math.max(1, Number(track.duration) || 180),
-        previewUrl: track.preview || ''
+        previewUrl: track.preview || '',
+        artistId: track.artist?.id || null,
+        explicit: Boolean(track.explicit_lyrics)
       });
     }
 

@@ -1,5 +1,8 @@
 const DISCOVERY_TTL_MS = 6 * 60 * 60 * 1000;
+const ARTIST_DETAILS_TTL_MS = 30 * 60 * 1000;
 const discoveryCache = new Map();
+const artistDetailsCache = new Map();
+const artistDetailsRequests = new Map();
 
 export const DISCOVERY_CATEGORIES = {
   'em-alta-brasil': {
@@ -94,7 +97,8 @@ function normalizeTrack(track, source, index) {
         track.trackExplicitness === 'explicit'
         || track.contentAdvisoryRating === 'Explicit'
         || track.explicit === true
-      )
+      ),
+      artistId: track.artistId || null
     };
   }
 
@@ -118,7 +122,8 @@ function normalizeTrack(track, source, index) {
     durationSec,
     query: `${artist} ${title}`,
     previewUrl: track.preview || '',
-    explicit: Boolean(track.explicit_lyrics)
+    explicit: Boolean(track.explicit_lyrics),
+    artistId: track.artist?.id || null
   };
 }
 
@@ -162,10 +167,126 @@ async function fetchJson(url) {
       headers: { Accept: 'application/json' }
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json();
+    const payload = await response.json();
+    if (payload?.error) throw new Error(payload.error.message || 'Resposta inválida da Deezer');
+    return payload;
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function normalizeArtistTrack(track, artist, index) {
+  const title = String(track.title || '').trim();
+  const trackArtist = String(track.artist?.name || artist.name || '').trim();
+  if (!title || !trackArtist) return null;
+
+  const duration = Math.max(0, Number(track.duration) || 0);
+  const artwork = track.album?.cover_xl
+    || track.album?.cover_big
+    || artist.picture_xl
+    || 'https://placehold.co/1000x1000/10131c/64748b?text=Glass+Music';
+  return {
+    id: `deezer-${track.id || `${artist.id}-${index}`}`,
+    trackId: `deezer-${track.id || `${artist.id}-${index}`}`,
+    title,
+    artist: trackArtist,
+    album: track.album?.title || 'Deezer',
+    duration,
+    durationSec: duration,
+    artwork,
+    cover: artwork,
+    artworkMedium: track.album?.cover_big || artwork,
+    artworkLarge: artwork,
+    previewUrl: track.preview || '',
+    explicit: Boolean(track.explicit_lyrics),
+    artistId: track.artist?.id || artist.id,
+    query: `${trackArtist} ${title}`
+  };
+}
+
+function normalizeAlbum(album) {
+  return {
+    id: String(album.id),
+    title: album.title || 'Sem título',
+    cover: album.cover_xl || album.cover_big || album.cover_medium || '',
+    releaseDate: album.release_date || '',
+    recordType: String(album.record_type || 'album').toLocaleUpperCase('pt-BR')
+  };
+}
+
+function cleanArtistCache() {
+  const now = Date.now();
+  for (const [key, entry] of artistDetailsCache) {
+    if (entry.expiresAt <= now) artistDetailsCache.delete(key);
+  }
+}
+
+export async function getArtistDetails({ id, name } = {}) {
+  const artistId = String(id || '').trim();
+  const artistName = String(name || '').trim();
+  if (!artistId && !artistName) throw new Error('Informe o id ou nome do artista');
+
+  cleanArtistCache();
+  const cacheKey = artistId ? `id:${artistId}` : `name:${artistName.toLocaleLowerCase('pt-BR')}`;
+  const cached = artistDetailsCache.get(cacheKey);
+  if (cached) return cached.details;
+  if (artistDetailsRequests.has(cacheKey)) return artistDetailsRequests.get(cacheKey);
+
+  const request = (async () => {
+    let artist;
+    if (artistId) {
+      artist = { id: artistId };
+    } else {
+      const search = await fetchJson(
+        `https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=1`
+      );
+      artist = search.data?.[0];
+      if (!artist?.id) throw new Error(`Artista "${artistName}" não encontrado`);
+    }
+
+    const [profile, topPayload, albumPayload] = await Promise.all([
+      fetchJson(`https://api.deezer.com/artist/${encodeURIComponent(artist.id)}`),
+      fetchJson(`https://api.deezer.com/artist/${encodeURIComponent(artist.id)}/top?limit=15`),
+      fetchJson(`https://api.deezer.com/artist/${encodeURIComponent(artist.id)}/albums?limit=12`)
+    ]);
+
+    const resolvedArtist = {
+      id: String(profile.id || artist.id),
+      name: profile.name || artist.name || artistName,
+      picture: profile.picture_xl || profile.picture_big || artist.picture_xl || artist.picture_big || ''
+    };
+    const details = {
+      ...resolvedArtist,
+      topTracks: (topPayload.data || [])
+        .map((track, index) => normalizeArtistTrack(track, resolvedArtist, index))
+        .filter(Boolean),
+      albums: (albumPayload.data || []).map(normalizeAlbum)
+    };
+
+    const expiresAt = Date.now() + ARTIST_DETAILS_TTL_MS;
+    artistDetailsCache.set(`id:${resolvedArtist.id}`, { details, expiresAt });
+    artistDetailsCache.set(cacheKey, { details, expiresAt });
+    return details;
+  })();
+
+  artistDetailsRequests.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    artistDetailsRequests.delete(cacheKey);
+  }
+}
+
+export async function getAlbumTracks(albumId) {
+  const id = String(albumId || '').trim();
+  if (!/^\d+$/.test(id)) throw new Error('ID de álbum inválido');
+  const album = await fetchJson(`https://api.deezer.com/album/${encodeURIComponent(id)}`);
+  return {
+    album: normalizeAlbum(album),
+    tracks: (album.tracks?.data || [])
+      .map((track, index) => normalizeArtistTrack(track, album.artist || {}, index))
+      .filter(Boolean)
+  };
 }
 
 export async function getDiscoveryCategory(category) {

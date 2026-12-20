@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import yts from 'yt-search';
@@ -53,38 +54,22 @@ async function extractDirectAudioUrl(videoUrl) {
     '--no-warnings',
     '--quiet',
     '--dump-single-json',
-    '--format', 'bestaudio/best',
+    '--format', 'bestaudio[ext=webm]/bestaudio/best',
     videoUrl
   ];
-  const jsArgs = ['--js-runtimes', 'node', '--remote-components', 'ejs:github'];
-  const commandArgs = [...jsArgs, ...args];
   if (process.env.YOUTUBE_COOKIES) {
-    commandArgs.unshift('--cookies', process.env.YOUTUBE_COOKIES);
+    args.unshift('--cookies', process.env.YOUTUBE_COOKIES);
   }
 
   let stdout;
   try {
-    ({ stdout } = await execFileAsync(executable, commandArgs, {
+    ({ stdout } = await execFileAsync(executable, args, {
       maxBuffer: 10 * 1024 * 1024,
-      timeout: 25_000,
       windowsHide: true
     }));
   } catch (error) {
     const detail = error.stderr?.trim() || error.message;
-    if (/unknown option|no such option/i.test(detail) && /--js-runtimes|--remote-components/.test(detail)) {
-      try {
-        ({ stdout } = await execFileAsync(executable, args, {
-          maxBuffer: 10 * 1024 * 1024,
-          timeout: 25_000,
-          windowsHide: true
-        }));
-      } catch (fallbackError) {
-        const fallbackDetail = fallbackError.stderr?.trim() || fallbackError.message;
-        throw new Error(`yt-dlp não conseguiu extrair o áudio: ${fallbackDetail}`);
-      }
-    } else {
-      throw new Error(`yt-dlp não conseguiu extrair o áudio: ${detail}`);
-    }
+    throw new Error(`yt-dlp não conseguiu extrair o áudio: ${detail}`);
   }
 
   let metadata;
@@ -109,16 +94,22 @@ async function findYtDlpExecutable() {
   const candidates = [
     configured,
     'yt-dlp',
-    ...(process.platform === 'win32' ? [
-      process.env.APPDATA && path.join(process.env.APPDATA, 'Python', 'Python315', 'Scripts', 'yt-dlp.exe'),
-      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'yt-dlp', 'yt-dlp.exe'),
-      process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'yt-dlp', 'yt-dlp.exe')
-    ] : [])
-  ].filter(Boolean).filter((candidate, index, list) => list.indexOf(candidate) === index);
+    process.env.APPDATA && path.join(process.env.APPDATA, 'Python', 'Python315', 'Scripts', 'yt-dlp.exe'),
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'yt-dlp', 'yt-dlp.exe'),
+    process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'yt-dlp', 'yt-dlp.exe')
+  ].filter(Boolean);
 
-  for (const candidate of candidates.slice(0, 3)) {
+  for (const candidate of candidates) {
+    if (candidate === 'yt-dlp') {
+      try {
+        await execFileAsync('where.exe', ['yt-dlp'], { windowsHide: true });
+        return candidate;
+      } catch {
+        continue;
+      }
+    }
     try {
-      await execFileAsync(candidate, ['--version'], { windowsHide: true });
+      await access(candidate);
       return candidate;
     } catch {
       continue;
@@ -143,37 +134,19 @@ export async function resolveYouTubeStream({ artist, title, duration }) {
   if (!promise) {
     promise = (async () => {
       const results = await yts.search(`${artist} ${title}`);
-      const allCandidates = (results.videos || []).filter((video) => video.url);
-      let candidates = allCandidates;
+      let candidates = (results.videos || []);
       if (requestedDuration > 0) {
-        const durationMatchesCandidates = allCandidates.filter((video) =>
-          durationMatches(video.seconds, requestedDuration)
-        );
-        if (durationMatchesCandidates.length > 0) candidates = durationMatchesCandidates;
+        candidates = candidates.filter((video) => durationMatches(video.seconds, requestedDuration));
       }
       candidates.sort((a, b) => Number(isTopicChannel(b.author?.name)) - Number(isTopicChannel(a.author?.name)));
-      if (candidates.length === 0) throw new Error('Nenhum vídeo compatível encontrado');
+      const selected = candidates[0];
+      if (!selected?.url) throw new Error('Nenhum vídeo compatível encontrado');
 
-      let resolved;
-      let lastError;
-      for (const candidate of candidates) {
-        try {
-          resolved = {
-            ...await extractDirectAudioUrl(candidate.url),
-            sourceUrl: candidate.url,
-            title: candidate.title
-          };
-          break;
-        } catch (error) {
-          lastError = error;
-          console.warn(`Falha ao extrair candidato "${candidate.title}": ${error.message}`);
-          if (/Requested format is not available|no formats found/i.test(error.message)) break;
-        }
-      }
-      if (!resolved) {
-        throw new Error(`Falha ao extrair áudio de todos os candidatos: ${lastError?.message || 'sem detalhes'}`);
-      }
-
+      const resolved = {
+        ...await extractDirectAudioUrl(selected.url),
+        sourceUrl: selected.url,
+        title: selected.title
+      };
       resolvedStreamCache.set(queryKey, {
         value: resolved,
         expiresAt: Date.now() + PREFETCH_CACHE_TTL_MS

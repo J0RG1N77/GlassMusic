@@ -91,12 +91,16 @@
         <button id="btn-mini-prev" type="button" title="Anterior"><i data-lucide="skip-back" class="w-4 h-4"></i></button>
         <button id="btn-mini-play" type="button" title="Tocar / Pausar"><i id="icon-mini-play" data-lucide="play" class="w-4 h-4 fill-current"></i></button>
         <button id="btn-mini-next" type="button" title="Próxima"><i data-lucide="skip-forward" class="w-4 h-4"></i></button>
+        <button id="btn-mini-repeat" type="button" title="Repetir" aria-label="Repetir faixa">
+          <i data-lucide="repeat" class="w-4 h-4"></i>
+        </button>
       </div>
     </div>
     <input id="mini-player-progress" class="mini-player-progress" type="range" min="0" max="100" step="0.1" value="0" aria-label="Progresso da música" />
   </section>
   <!-- Elemento de Áudio Nativo HTML5 (Permite reprodução contínua em segundo plano no Android & iOS) -->
   <audio id="native-audio" preload="metadata" crossorigin="anonymous"></audio>
+  <audio id="secondary-audio" preload="none" crossorigin="anonymous"></audio>
 
   <!-- Camada de Iluminação Ambiente Dinâmica (Capa 1000x1000 ampliada 1.35x + Blur 80px) -->
   <div id="ambient-backdrop" aria-hidden="true">
@@ -122,7 +126,7 @@
             </div>
             <div>
               <h1 class="font-bold text-base tracking-tight text-white leading-tight">Glass Music</h1>
-              <span class="text-[11px] font-medium text-white/50 tracking-wider uppercase">Hi-Fi Glass PWA</span>
+              <span id="sidebar-product-tag" class="text-[11px] font-medium text-white/50 tracking-wider uppercase">HI-FI GLASS PWA</span>
               <span id="app-version-sidebar" class="block text-[10px] font-mono-tech text-white/40 tracking-wide">v—</span>
             </div>
           </div>
@@ -166,12 +170,12 @@
           <!-- Playlists renderizadas dinamicamente via JS -->
         </div>
 
-        <!-- Status Discreto do Backend Node.js -->
+        <!-- Status da conexão de áudio -->
         <div class="p-3 border-t border-white/10">
           <button id="btn-backend-pill-sidebar" class="w-full glass-chip rounded-2xl px-3 py-2 flex items-center justify-between text-left">
             <div class="flex items-center gap-2 min-w-0">
               <span id="backend-dot-sidebar" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-              <span id="backend-label-sidebar" class="text-xs text-white/75 truncate">Verificando Proxy...</span>
+              <span id="backend-label-sidebar" class="text-xs text-white/75 truncate">Conectando áudio...</span>
             </div>
             <i data-lucide="settings-2" class="w-3.5 h-3.5 text-white/45 shrink-0"></i>
           </button>
@@ -251,6 +255,19 @@
             </div>
           </div>
 
+          <div id="collection-filter" class="collection-filter hidden mb-4">
+            <label for="collection-filter-input" class="sr-only">Filtrar músicas desta coleção</label>
+            <i data-lucide="search" class="w-4 h-4 text-white/45" aria-hidden="true"></i>
+            <input id="collection-filter-input" type="search" autocomplete="off"
+                   placeholder="Filtrar por música, artista ou álbum"
+                   aria-label="Filtrar por música, artista ou álbum" />
+            <button id="btn-clear-collection-filter" type="button" class="hidden" aria-label="Limpar filtro" title="Limpar filtro">×</button>
+          </div>
+
+          <section id="artist-view" class="hidden pb-8" aria-live="polite">
+            <div id="artist-view-content"></div>
+          </section>
+
           <!-- Estado de Carregamento (Skeletons de Vidro) -->
           <div id="loading-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 md:gap-4">
             <!-- Gerado via JS -->
@@ -292,7 +309,10 @@
             <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <i data-lucide="mic-2" class="w-4 h-4 accent-text"></i>
-                <span class="text-sm font-semibold text-white">Letra da Música</span>
+                <div>
+                  <span class="text-sm font-semibold text-white">Letra da Música</span>
+                  <button id="desktop-lyrics-artist" type="button" class="artist-link hidden block text-[11px] text-white/45"></button>
+                </div>
               </div>
               <div class="flex items-center gap-2">
                 <span id="desktop-lyrics-badge" class="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded-full bg-white/10 text-white/65">LRCLIB</span>
@@ -336,7 +356,7 @@
             <i data-lucide="list-plus" class="w-4 h-4"></i>
           </button>
         </div>
-        <p id="desktop-artist" class="text-xs text-white/55 truncate mt-0.5">Escolha uma música para tocar</p>
+        <button id="desktop-artist" type="button" class="artist-link block text-left text-xs text-white/55 truncate mt-0.5">Escolha uma música para tocar</button>
         <!-- Selo Técnico Discreto da Qualidade Real do Áudio -->
         <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10">
           <span id="tech-badge-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -392,11 +412,26 @@
       <button id="btn-desktop-expand" class="glass-chip p-2 rounded-xl text-white/75 hover:text-white" title="Modo Imersivo">
         <i data-lucide="maximize-2" class="w-4 h-4"></i>
       </button>
-      <button id="btn-desktop-mini-player" class="hidden glass-chip p-2 rounded-xl text-white/75 hover:text-white" style="display: none" title="Mini-player">
+      <button id="btn-desktop-mini-player" class="hidden glass-chip p-2 rounded-xl text-white/75 hover:text-white" title="Mini-player">
         <i data-lucide="picture-in-picture-2" class="w-4 h-4"></i>
       </button>
     </div>
   </footer>
+
+  <aside id="up-next-toast" class="up-next-toast" role="status" aria-live="polite" aria-hidden="true">
+    <div class="up-next-toast-heading">
+      <span>A SEGUIR</span>
+      <button id="btn-close-up-next" type="button" aria-label="Dispensar aviso" title="Dispensar">×</button>
+    </div>
+    <div class="up-next-toast-track">
+      <img id="up-next-cover" src="./glassmusic.svg" alt="" />
+      <div class="min-w-0">
+        <p id="up-next-title" class="up-next-toast-title"></p>
+        <p id="up-next-artist" class="up-next-toast-artist"></p>
+      </div>
+    </div>
+    <button id="btn-up-next-skip" type="button" class="up-next-skip">Pular agora</button>
+  </aside>
 
   <!-- ========================================================================
        MINI-PLAYER FLUTUANTE MOBILE (< 768px)
@@ -467,7 +502,7 @@
        Alternância fluida entre Capa HD (1000x1000) e Letra Sincronizada
        ======================================================================== -->
   <section id="mobile-fullscreen-player" class="closed fixed inset-0 z-50 flex flex-col justify-between overflow-hidden"
-           style="background: rgba(8, 10, 16, 0.72); backdrop-filter: blur(44px) saturate(185%); -webkit-backdrop-filter: blur(44px) saturate(185%); padding-top: max(1rem, var(--safe-top)); padding-bottom: max(1.25rem, var(--safe-bottom));">
+           style="padding-top: max(1rem, var(--safe-top)); padding-bottom: max(1.25rem, var(--safe-bottom));">
 
     <!-- Topo do Player Expansível -->
     <div class="px-5 flex items-center justify-between gap-3 shrink-0">
@@ -523,7 +558,10 @@
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0 flex-1">
           <h2 id="fs-title" class="text-xl sm:text-2xl font-bold text-white truncate">Nenhuma faixa</h2>
-          <p id="fs-artist" class="text-sm text-white/60 truncate mt-0.5">Artista desconhecido</p>
+          <div class="flex items-center gap-1 min-w-0 mt-0.5">
+            <button id="fs-artist" type="button" class="artist-link text-sm text-white/60 truncate">Artista desconhecido</button>
+            <span id="fs-album" class="text-sm text-white/40 truncate"></span>
+          </div>
         </div>
         <button id="btn-fs-fav" class="glass-chip p-3 rounded-2xl text-white/70 hover:text-rose-400 shrink-0">
           <i data-lucide="heart" class="w-5 h-5"></i>
@@ -661,6 +699,60 @@
           </button>
         </div>
 
+        <section class="glass-panel equalizer-panel rounded-2xl p-4 space-y-4" aria-labelledby="equalizer-heading">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h4 id="equalizer-heading" class="text-sm font-semibold text-white">Equalizador</h4>
+              <p class="text-[11px] text-white/55 mt-0.5">Cinco bandas para ajustar o som da reprodução</p>
+            </div>
+            <button id="toggle-equalizer" type="button" role="switch" aria-checked="false"
+                    class="w-12 h-7 rounded-full bg-white/15 p-1 transition-colors relative shrink-0">
+              <span id="toggle-equalizer-knob" class="block w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-0"></span>
+            </button>
+          </div>
+          <label class="block text-[11px] text-white/60" for="equalizer-preset">
+            Preset
+            <select id="equalizer-preset" class="equalizer-select mt-1.5 w-full rounded-xl px-3 py-2 text-xs text-white">
+              <option value="Flat">Flat</option>
+              <option value="Bass Boost">Bass Boost</option>
+              <option value="Vocal">Vocal</option>
+              <option value="Eletrônica">Eletrônica</option>
+              <option value="Acústico">Acústico</option>
+              <option value="Personalizado">Personalizado</option>
+            </select>
+          </label>
+          <div class="equalizer-bands space-y-2.5">
+            <label class="equalizer-band" for="eq-band-60">
+              <span>60 Hz</span><input id="eq-band-60" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-60">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-230">
+              <span>230 Hz</span><input id="eq-band-230" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-230">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-910">
+              <span>910 Hz</span><input id="eq-band-910" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-910">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-3600">
+              <span>3.6 kHz</span><input id="eq-band-3600" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-3600">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-14000">
+              <span>14 kHz</span><input id="eq-band-14000" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-14000">0 dB</output>
+            </label>
+          </div>
+        </section>
+
+        <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="text-sm font-semibold text-white">Crossfade</h4>
+            <p class="text-[11px] text-white/55 mt-0.5">Sobreposição suave entre faixas</p>
+          </div>
+          <select id="customizer-crossfade" class="equalizer-select rounded-xl px-3 py-2 text-xs text-white" aria-label="Duração do crossfade">
+            <option value="0">Desligado</option>
+            <option value="2">2s</option>
+            <option value="3">3s</option>
+            <option value="4">4s</option>
+          </select>
+        </div>
+
         <!-- 6. Atualizações Automáticas -->
         <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div class="min-w-0">
@@ -673,26 +765,31 @@
           </button>
         </div>
 
-        <!-- 4. Servidor Proxy Node.js (Extração de Áudio Puro) -->
-        <div class="glass-panel rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <label for="input-backend-url" class="text-xs font-semibold uppercase tracking-wider text-white/75 flex items-center gap-1.5">
-              <i data-lucide="server" class="w-3.5 h-3.5 accent-text"></i>
-              <span>Servidor Proxy Node.js</span>
-            </label>
-            <span id="modal-backend-status" class="text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Verificando...</span>
+        <details class="glass-panel rounded-2xl overflow-hidden">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5 text-sm font-semibold text-white/75">
+            <span>Configurações Avançadas de Conexão</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-white/45 transition-transform"></i>
+          </summary>
+          <div class="space-y-3 border-t border-white/10 p-4">
+            <div class="flex items-center justify-between">
+              <label for="input-backend-url" class="text-xs font-semibold text-white/75 flex items-center gap-1.5">
+                <i data-lucide="server" class="w-3.5 h-3.5 accent-text"></i>
+                <span>Endereço da conexão de áudio</span>
+              </label>
+              <span id="modal-backend-status" class="text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Conectando...</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="input-backend-url" type="url" value="" placeholder="Usar a origem atual em HTTPS"
+                     class="flex-1 bg-black/35 text-xs font-mono-tech text-white px-3 py-2.5 rounded-xl border border-white/15 focus:border-white/40 focus:outline-none" />
+              <button id="btn-test-backend" class="glass-chip px-3.5 py-2 rounded-xl text-xs font-semibold text-white shrink-0">
+                Testar
+              </button>
+            </div>
+            <p class="text-[11px] text-white/50 leading-relaxed">
+              Se a conexão de áudio HD não estiver disponível, o Glass Music usa automaticamente a prévia do catálogo.
+            </p>
           </div>
-          <div class="flex gap-2">
-            <input id="input-backend-url" type="url" value="" placeholder="Usar a origem atual em HTTPS"
-                   class="flex-1 bg-black/35 text-xs font-mono-tech text-white px-3 py-2.5 rounded-xl border border-white/15 focus:border-white/40 focus:outline-none" />
-            <button id="btn-test-backend" class="glass-chip px-3.5 py-2 rounded-xl text-xs font-semibold text-white shrink-0">
-              Testar
-            </button>
-          </div>
-          <p class="text-[11px] text-white/50 leading-relaxed">
-            Se o servidor Node.js local estiver offline, o Glass Music alterna automaticamente para a prévia oficial de alta qualidade do iTunes sem interromper sua experiência.
-          </p>
-        </div>
+        </details>
 
         <!-- 5. Selo Técnico Detalhado do Stream Atual -->
         <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between">
@@ -841,8 +938,7 @@
   </div>
 
   <div id="queue-backdrop" class="fixed inset-0 z-[52] bg-black/45 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity"></div>
-  <aside id="queue-drawer" class="fixed top-3 bottom-3 right-3 z-[53] w-[min(390px,calc(100vw-24px))] overflow-hidden rounded-3xl translate-x-[calc(100%+24px)] transition-transform duration-300"
-         style="background: rgba(12, 14, 22, 0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); box-shadow: -18px 0 55px rgba(0,0,0,0.55);">
+  <aside id="queue-drawer" class="fixed top-3 bottom-3 right-3 z-[53] w-[min(390px,calc(100vw-24px))] overflow-hidden rounded-3xl translate-x-[calc(100%+24px)] transition-transform duration-300">
     <div class="h-full flex flex-col">
       <div class="px-4 pt-4 pb-3 border-b border-white/[0.08] flex items-center justify-between">
         <h2 class="text-sm font-semibold text-white">Fila de reprodução</h2>
@@ -873,8 +969,7 @@
     </div>
   </aside>
 
-  <div id="track-options-menu" class="fixed z-[70] hidden min-w-48 rounded-2xl p-1.5"
-       style="background: rgba(18,20,30,0.96); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 18px 50px rgba(0,0,0,0.6);">
+  <div id="track-options-menu" class="fixed z-[70] hidden min-w-48 rounded-2xl p-1.5">
   </div>
 
   <!-- ========================================================================

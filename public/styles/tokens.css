@@ -49,11 +49,28 @@
       pointer-events: none;
       overflow: hidden;
       background: #06070a;
-      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      isolation: isolate;
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.6s ease;
     }
 
     #ambient-backdrop.oled-hidden {
       opacity: 0 !important;
+    }
+
+    #ambient-backdrop::before,
+    #ambient-backdrop::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease, filter 0.6s ease;
+    }
+
+    #ambient-backdrop[data-atmosphere="soft"]::before {
+      inset: -18%;
+      background: radial-gradient(ellipse at 50% 46%, rgba(var(--accent-rgb), 0.9) 0%, rgba(var(--accent-rgb), 0.28) 24%, transparent 68%);
+      opacity: 0.22;
+      filter: blur(110px) saturate(1.2);
     }
 
     .ambient-layer {
@@ -62,25 +79,72 @@
       width: 124%;
       height: 124%;
       object-fit: cover;
-      transform: scale(1.35);
-      filter: blur(80px) saturate(185%) brightness(0.68);
-      transition: opacity 1.15s cubic-bezier(0.22, 1, 0.36, 1), transform 8s ease-out;
+      transform: scale(1.15);
+      filter: blur(42px) saturate(1.6) brightness(0.45);
+      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s ease, filter 0.6s ease;
       will-change: opacity, transform;
     }
 
     .ambient-vignette {
       position: absolute;
       inset: 0;
+      transition: background 0.6s ease;
       background:
-        radial-gradient(circle at 50% 18%, rgba(6, 7, 10, 0.18) 0%, rgba(6, 7, 10, 0.78) 78%, rgba(6, 7, 10, 0.94) 100%),
-        linear-gradient(180deg, rgba(6, 7, 10, 0.35) 0%, rgba(6, 7, 10, 0.72) 100%);
+        radial-gradient(circle at 50% 18%, rgba(6, 7, 10, 0.1) 0%, rgba(6, 7, 10, 0.56) 78%, rgba(6, 7, 10, 0.78) 100%),
+        linear-gradient(180deg, rgba(6, 7, 10, 0.22) 0%, rgba(6, 7, 10, 0.5) 100%);
+    }
+
+    #ambient-backdrop[data-atmosphere="soft"] .ambient-layer,
+    #ambient-backdrop[data-atmosphere="aurora"] .ambient-layer {
+      opacity: 0 !important;
+    }
+
+    #ambient-backdrop[data-atmosphere="immersive"] .ambient-layer.opacity-0 {
+      opacity: 0 !important;
+    }
+
+    #ambient-backdrop[data-atmosphere="immersive"] .ambient-layer:not(.opacity-0) {
+      opacity: 0.65 !important;
+    }
+
+    #ambient-backdrop[data-atmosphere="immersive"] .ambient-vignette {
+      background:
+        radial-gradient(circle at 50% 18%, rgba(6, 7, 10, 0.06) 0%, rgba(6, 7, 10, 0.4) 78%, rgba(6, 7, 10, 0.68) 100%),
+        linear-gradient(180deg, rgba(6, 7, 10, 0.12) 0%, rgba(6, 7, 10, 0.42) 100%);
+    }
+
+    #ambient-backdrop[data-atmosphere="aurora"]::before {
+      inset: -22%;
+      background:
+        radial-gradient(ellipse at 24% 34%, color-mix(in srgb, var(--accent-color) 88%, transparent) 0%, transparent 40%),
+        radial-gradient(ellipse at 74% 26%, color-mix(in srgb, var(--accent-color) 48%, #a855f7) 0%, transparent 42%),
+        radial-gradient(ellipse at 58% 76%, color-mix(in srgb, var(--accent-color) 42%, #34d399) 0%, transparent 44%);
+      opacity: 0.52;
+      filter: blur(70px) saturate(1.85);
+      animation: aurora-orbs-drift 14s ease-in-out infinite alternate;
+    }
+
+    #ambient-backdrop[data-atmosphere="aurora"]::after {
+      inset: -24%;
+      background:
+        radial-gradient(ellipse at 18% 72%, color-mix(in srgb, var(--accent-color) 48%, #f472b6) 0%, transparent 36%),
+        radial-gradient(ellipse at 82% 62%, color-mix(in srgb, var(--accent-color) 72%, #818cf8) 0%, transparent 42%);
+      opacity: 0.38;
+      filter: blur(70px) saturate(1.85);
+      animation: aurora-orbs-drift 14s ease-in-out -7s infinite alternate-reverse;
+    }
+
+    #ambient-backdrop[data-atmosphere="aurora"] .ambient-vignette {
+      background:
+        radial-gradient(circle at 50% 18%, rgba(6, 7, 10, 0.05) 0%, rgba(6, 7, 10, 0.42) 78%, rgba(6, 7, 10, 0.64) 100%),
+        linear-gradient(180deg, rgba(6, 7, 10, 0.1) 0%, rgba(6, 7, 10, 0.36) 100%);
     }
 
     /* ==========================================================================
        PLACAS DE VIDRO FOSCO TRANSLÃšCIDO & BORDAS ESPECULARES
        ========================================================================== */
     .glass-panel {
-      background: rgba(15, 17, 26, var(--glass-alpha));
+      background: rgba(15, 17, 26, calc(min(0.82, var(--glass-alpha))));
       backdrop-filter: blur(var(--glass-blur)) saturate(165%);
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
       border-top: 1px solid var(--glass-border-top);
@@ -94,7 +158,7 @@
     }
 
     .glass-panel-elevated {
-      background: rgba(18, 21, 32, calc(min(0.92, var(--glass-alpha) + 0.16)));
+      background: rgba(18, 21, 32, calc(min(0.82, var(--glass-alpha) + 0.16)));
       backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(180%);
       -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(180%);
       border-top: 1px solid rgba(255, 255, 255, 0.26);
@@ -104,10 +168,86 @@
       box-shadow:
         0 24px 60px -12px rgba(0, 0, 0, 0.82),
         inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
+      transition: background-color 0.6s ease, backdrop-filter 0.6s ease, -webkit-backdrop-filter 0.6s ease;
+    }
+
+    body[data-oled-mode="true"] .glass-panel-elevated {
+      background: rgba(18, 21, 32, 0.94);
+    }
+
+    #mobile-fullscreen-player {
+      background: rgba(8, 10, 16, 0.76);
+      backdrop-filter: blur(24px) saturate(165%);
+      -webkit-backdrop-filter: blur(24px) saturate(165%);
+      transition:
+        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.32s ease,
+        background-color 0.6s ease,
+        backdrop-filter 0.6s ease,
+        -webkit-backdrop-filter 0.6s ease;
+    }
+
+    #mobile-fullscreen-player[data-atmosphere="soft"] {
+      background-color: rgba(8, 10, 16, 0.8);
+    }
+
+    #mobile-fullscreen-player[data-atmosphere="immersive"] {
+      background-color: rgba(8, 10, 16, 0.76);
+    }
+
+    #mobile-fullscreen-player[data-atmosphere="aurora"] {
+      background-color: rgba(8, 10, 16, 0.72);
+    }
+
+    body[data-oled-mode="true"] #mobile-fullscreen-player {
+      background: rgba(0, 0, 0, 0.96);
+      backdrop-filter: blur(24px) saturate(100%);
+      -webkit-backdrop-filter: blur(24px) saturate(100%);
+    }
+
+    #queue-drawer {
+      background: rgba(12, 14, 22, 0.8);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: -18px 0 55px rgba(0, 0, 0, 0.55);
+      transition: transform 0.3s ease, background-color 0.6s ease, backdrop-filter 0.6s ease;
+    }
+
+    body[data-oled-mode="true"] #queue-drawer {
+      background: rgba(12, 14, 22, 0.96);
+    }
+
+    #track-options-menu {
+      background: rgba(18, 20, 30, 0.82);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    body[data-oled-mode="true"] #track-options-menu {
+      background: rgba(18, 20, 30, 0.96);
+    }
+
+    body[data-oled-mode="true"] #ambient-backdrop {
+      background: #000;
+    }
+
+    @keyframes aurora-orbs-drift {
+      0% {
+        transform: translate3d(-3%, -2%, 0) scale(0.94) rotate(-2deg);
+      }
+      50% {
+        transform: translate3d(3%, 2%, 0) scale(1.06) rotate(2deg);
+      }
+      100% {
+        transform: translate3d(-1%, 4%, 0) scale(1) rotate(-1deg);
+      }
     }
 
     .glass-card {
-      background: rgba(18, 20, 30, var(--glass-alpha));
+      background: rgba(18, 20, 30, calc(min(0.82, var(--glass-alpha))));
       backdrop-filter: blur(var(--glass-blur)) saturate(155%);
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(155%);
       border-top: 1px solid rgba(255, 255, 255, 0.20);
@@ -339,7 +479,12 @@
 
     /* Fullscreen Mobile Player Sheet Transition */
     #mobile-fullscreen-player {
-      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      transition:
+        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.32s ease,
+        background-color 0.6s ease,
+        backdrop-filter 0.6s ease,
+        -webkit-backdrop-filter 0.6s ease;
       will-change: transform, opacity;
     }
     #mobile-fullscreen-player.closed {
