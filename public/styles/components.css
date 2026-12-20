@@ -215,6 +215,12 @@ body.is-mini-player .mini-player-shell {
   cursor: pointer;
 }
 
+.mini-player-controls button.accent-text {
+  color: var(--accent-color);
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
 .mini-player-expand {
   position: absolute;
   top: 7px;
@@ -234,4 +240,31 @@ body.is-mini-player .mini-player-shell {
   height: 3px;
   accent-color: var(--accent-color);
   cursor: pointer;
+}
+
+.equalizer-panel {
+  background:
+    linear-gradient(135deg, rgba(var(--accent-rgb), 0.1), transparent 58%),
+    rgba(255, 255, 255, 0.035);
+}
+
+.equalizer-select {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(5, 7, 11, 0.65);
+  color-scheme: dark;
+}
+
+.equalizer-band {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 10px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+}
+
+.equalizer-band output {
+  color: var(--accent-color);
+  font: 10px "JetBrains Mono", monospace;
+  text-align: right;
 }

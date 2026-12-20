@@ -91,12 +91,16 @@
         <button id="btn-mini-prev" type="button" title="Anterior"><i data-lucide="skip-back" class="w-4 h-4"></i></button>
         <button id="btn-mini-play" type="button" title="Tocar / Pausar"><i id="icon-mini-play" data-lucide="play" class="w-4 h-4 fill-current"></i></button>
         <button id="btn-mini-next" type="button" title="Próxima"><i data-lucide="skip-forward" class="w-4 h-4"></i></button>
+        <button id="btn-mini-repeat" type="button" title="Repetir" aria-label="Repetir faixa">
+          <i data-lucide="repeat" class="w-4 h-4"></i>
+        </button>
       </div>
     </div>
     <input id="mini-player-progress" class="mini-player-progress" type="range" min="0" max="100" step="0.1" value="0" aria-label="Progresso da música" />
   </section>
   <!-- Elemento de Áudio Nativo HTML5 (Permite reprodução contínua em segundo plano no Android & iOS) -->
   <audio id="native-audio" preload="metadata" crossorigin="anonymous"></audio>
+  <audio id="secondary-audio" preload="none" crossorigin="anonymous"></audio>
 
   <!-- Camada de Iluminação Ambiente Dinâmica (Capa 1000x1000 ampliada 1.35x + Blur 80px) -->
   <div id="ambient-backdrop" aria-hidden="true">
@@ -669,6 +673,60 @@
                   class="w-12 h-7 rounded-full bg-white/15 p-1 transition-colors relative shrink-0">
             <span id="toggle-frequency-knob" class="block w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-0"></span>
           </button>
+        </div>
+
+        <section class="glass-panel equalizer-panel rounded-2xl p-4 space-y-4" aria-labelledby="equalizer-heading">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h4 id="equalizer-heading" class="text-sm font-semibold text-white">Equalizador</h4>
+              <p class="text-[11px] text-white/55 mt-0.5">Cinco bandas para ajustar o som da reprodução</p>
+            </div>
+            <button id="toggle-equalizer" type="button" role="switch" aria-checked="false"
+                    class="w-12 h-7 rounded-full bg-white/15 p-1 transition-colors relative shrink-0">
+              <span id="toggle-equalizer-knob" class="block w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-0"></span>
+            </button>
+          </div>
+          <label class="block text-[11px] text-white/60" for="equalizer-preset">
+            Preset
+            <select id="equalizer-preset" class="equalizer-select mt-1.5 w-full rounded-xl px-3 py-2 text-xs text-white">
+              <option value="Flat">Flat</option>
+              <option value="Bass Boost">Bass Boost</option>
+              <option value="Vocal">Vocal</option>
+              <option value="Eletrônica">Eletrônica</option>
+              <option value="Acústico">Acústico</option>
+              <option value="Personalizado">Personalizado</option>
+            </select>
+          </label>
+          <div class="equalizer-bands space-y-2.5">
+            <label class="equalizer-band" for="eq-band-60">
+              <span>60 Hz</span><input id="eq-band-60" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-60">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-230">
+              <span>230 Hz</span><input id="eq-band-230" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-230">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-910">
+              <span>910 Hz</span><input id="eq-band-910" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-910">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-3600">
+              <span>3.6 kHz</span><input id="eq-band-3600" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-3600">0 dB</output>
+            </label>
+            <label class="equalizer-band" for="eq-band-14000">
+              <span>14 kHz</span><input id="eq-band-14000" type="range" min="-12" max="12" step="0.1" value="0" class="glass-slider" /><output id="eq-value-14000">0 dB</output>
+            </label>
+          </div>
+        </section>
+
+        <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="text-sm font-semibold text-white">Crossfade</h4>
+            <p class="text-[11px] text-white/55 mt-0.5">Sobreposição suave entre faixas</p>
+          </div>
+          <select id="customizer-crossfade" class="equalizer-select rounded-xl px-3 py-2 text-xs text-white" aria-label="Duração do crossfade">
+            <option value="0">Desligado</option>
+            <option value="2">2s</option>
+            <option value="3">3s</option>
+            <option value="4">4s</option>
+          </select>
         </div>
 
         <!-- 6. Atualizações Automáticas -->
