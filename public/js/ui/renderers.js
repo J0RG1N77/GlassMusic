@@ -36,11 +36,12 @@ export function renderPlaylistCard(playlist) {
 
 export function renderArtistTrackRow(track, index, source = 'top') {
   const image = track.artworkMedium || track.artwork || track.cover || '';
+  const trackId = track.trackId || track.id || track.videoId || '';
   return `<article class="artist-track-row group flex items-center gap-3 px-3 py-2 rounded-2xl hover:bg-white/[0.06]">
-    <span class="w-5 text-right text-xs font-mono-tech text-white/35">${index + 1}</span>
+    <span data-track-indicator data-track-id="${escapeHtml(trackId)}" data-track-number="${index + 1}" class="track-order">${index + 1}</span>
     <img src="${escapeHtml(image)}" alt="" loading="lazy" class="w-11 h-11 rounded-xl object-cover border border-white/10 shrink-0">
     <div class="min-w-0 flex-1">
-      <h3 class="text-sm font-semibold text-white truncate">${track.explicit ? '<span class="inline-flex mr-1 px-1 py-0.5 rounded border border-white/20 text-[9px] text-white/60" title="Conteúdo explícito">E</span>' : ''}${escapeHtml(track.title)}</h3>
+      <h3 data-track-title data-track-id="${escapeHtml(trackId)}" class="text-sm font-semibold text-white truncate">${track.explicit ? '<span class="inline-flex mr-1 px-1 py-0.5 rounded border border-white/20 text-[9px] text-white/60" title="Conteúdo explícito">E</span>' : ''}${escapeHtml(track.title)}</h3>
       <p class="text-xs text-white/45 truncate">${escapeHtml(track.album || '')}</p>
     </div>
     <span class="text-[11px] font-mono-tech text-white/45 shrink-0">${formatTime(track.durationSec ?? track.duration)}</span>

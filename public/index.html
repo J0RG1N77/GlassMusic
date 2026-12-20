@@ -255,6 +255,15 @@
             </div>
           </div>
 
+          <div id="collection-filter" class="collection-filter hidden mb-4">
+            <label for="collection-filter-input" class="sr-only">Filtrar músicas desta coleção</label>
+            <i data-lucide="search" class="w-4 h-4 text-white/45" aria-hidden="true"></i>
+            <input id="collection-filter-input" type="search" autocomplete="off"
+                   placeholder="Filtrar por música, artista ou álbum"
+                   aria-label="Filtrar por música, artista ou álbum" />
+            <button id="btn-clear-collection-filter" type="button" class="hidden" aria-label="Limpar filtro" title="Limpar filtro">×</button>
+          </div>
+
           <section id="artist-view" class="hidden pb-8" aria-live="polite">
             <div id="artist-view-content"></div>
           </section>
@@ -408,6 +417,21 @@
       </button>
     </div>
   </footer>
+
+  <aside id="up-next-toast" class="up-next-toast" role="status" aria-live="polite" aria-hidden="true">
+    <div class="up-next-toast-heading">
+      <span>A SEGUIR</span>
+      <button id="btn-close-up-next" type="button" aria-label="Dispensar aviso" title="Dispensar">×</button>
+    </div>
+    <div class="up-next-toast-track">
+      <img id="up-next-cover" src="./glassmusic.svg" alt="" />
+      <div class="min-w-0">
+        <p id="up-next-title" class="up-next-toast-title"></p>
+        <p id="up-next-artist" class="up-next-toast-artist"></p>
+      </div>
+    </div>
+    <button id="btn-up-next-skip" type="button" class="up-next-skip">Pular agora</button>
+  </aside>
 
   <!-- ========================================================================
        MINI-PLAYER FLUTUANTE MOBILE (< 768px)

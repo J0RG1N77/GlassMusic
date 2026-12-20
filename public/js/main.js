@@ -123,6 +123,9 @@ import {
         pendingTrackForPlaylist: null,
         activeAmbientSlot: 'a',
         isMiniPlayer: false,
+        collectionFilter: '',
+        collectionFilterContext: null,
+        upNextShownTrackId: null,
         audioContext: null,
         audioAnalyser: null,
         audioSources: [],
@@ -940,6 +943,8 @@ import {
             const previous = Storage.sanitizeTrackMetadata(state.currentTrack);
             state.history = [previous, ...state.history.filter(item => item.trackId !== previous.trackId)].slice(0, 60);
             Storage.saveHistory();
+            state.upNextShownTrackId = null;
+            UI.hideUpNextToast();
           }
           state.queueIndex = state.queue.findIndex(item => item.trackId === track.trackId);
           state.currentTrack = track;
@@ -1453,11 +1458,13 @@ import {
 
         nextTrack(autoAdvance = false) {
           this.cancelCrossfade();
+          UI.hideUpNextToast();
           this.handleNextTrack(autoAdvance);
         },
 
         prevTrack() {
           this.cancelCrossfade();
+          UI.hideUpNextToast();
           this.handlePreviousTrack();
         },
 
@@ -1502,6 +1509,7 @@ import {
 
           // Sincroniza letra karaoke
           LyricsController.syncTime(current);
+          UI.maybeShowUpNextToast(current, total);
 
           const miniProgress = document.getElementById('mini-player-progress');
           if (miniProgress) miniProgress.value = String(pct);
@@ -1876,6 +1884,7 @@ import {
               ${queueHtml || '<p class="px-2 text-xs text-white/45">A fila está vazia.</p>'}
             </section>`;
           lucide.createIcons({ root: content });
+          this.updateRenderedTrackIndicators();
 
           content.querySelectorAll('[data-remove-queue]').forEach(button => {
             button.addEventListener('click', (event) => {
@@ -1942,12 +1951,15 @@ import {
                  <button type="button" data-move-queue="${index}" data-direction="-1" class="queue-action-button p-1.5 rounded-lg text-white/35 hover:text-white ${index === 0 ? 'opacity-25' : ''}" title="Subir"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
                  <button type="button" data-move-queue="${index}" data-direction="1" class="queue-action-button p-1.5 rounded-lg text-white/35 hover:text-white ${index === state.queue.length - 1 ? 'opacity-25' : ''}" title="Descer"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>` : ''}
                <button type="button" data-remove-queue="${this.escapeHtml(trackId)}" data-list-type="${listType}" data-queue-index="${index}" class="queue-action-button p-1.5 rounded-lg text-white/35 hover:text-rose-400" title="Remover"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>`;
+          const trackNumber = index >= 0 ? index + 1 : '';
+          const isActiveTrack = state.currentTrack?.trackId === trackId;
           return `
-            <div class="queue-track-row flex items-center gap-3 px-2 py-2 rounded-2xl ${listType === 'current' ? 'bg-white/[0.08] border border-white/[0.08]' : 'hover:bg-white/[0.06]'} mb-1"
+            <div class="queue-track-row ${isActiveTrack ? 'is-playing' : ''} flex items-center gap-3 px-2 py-2 rounded-2xl ${listType === 'current' ? 'bg-white/[0.08] border border-white/[0.08]' : 'hover:bg-white/[0.06]'} mb-1"
                  ${listType === 'queue' ? `draggable="true" data-draggable-index="${index}"` : ''}>
+              <span data-track-indicator data-track-id="${this.escapeHtml(trackId)}" data-track-number="${trackNumber}" class="track-order">${trackNumber}</span>
               <img src="${this.escapeHtml(track.artworkMedium)}" class="w-11 h-11 rounded-xl object-cover border border-white/10" alt="">
               <div class="min-w-0 flex-1">
-                <p class="text-xs font-semibold text-white truncate">${this.escapeHtml(track.title)}</p>
+                <p data-track-title data-track-id="${this.escapeHtml(trackId)}" class="text-xs font-semibold text-white truncate ${isActiveTrack ? 'is-active-track' : ''}">${this.escapeHtml(track.title)}</p>
                 ${this.artistLinkMarkup(track.artist, track.artistId, 'block text-left text-[11px] text-white/45 truncate mt-0.5 max-w-full')}
               </div>
               <div class="queue-actions flex items-center shrink-0 relative z-[2] pointer-events-auto">${controls}</div>
@@ -2246,20 +2258,29 @@ import {
             tracksGrid.classList.add('hidden');
             emptyState.classList.remove('hidden');
             document.getElementById('empty-state-title').textContent = options.emptyTitle || 'Nenhuma faixa encontrada';
-            document.getElementById('empty-state-desc').textContent = options.emptyDesc || 'Tente buscar por outro artista ou explore os gêneros acima.';
+            document.getElementById('empty-state-desc').textContent = Object.prototype.hasOwnProperty.call(options, 'emptyDesc')
+              ? options.emptyDesc
+              : 'Tente buscar por outro artista ou explore os gêneros acima.';
             return;
           }
-
           emptyState.classList.add('hidden');
           tracksGrid.classList.remove('hidden');
+          const playlistTracks = options.context === 'playlist'
+            ? state.playlists.find(item => item.id === state.activePlaylistId)?.tracks || tracks
+            : tracks;
 
           if (options.context === 'playlist') {
             tracksGrid.className = 'flex flex-col gap-2';
-            tracksGrid.innerHTML = tracks.map((track, idx) => `
-              <article data-track-idx="${idx}" class="glass-card rounded-2xl px-3 py-2.5 flex items-center gap-3 group cursor-pointer">
+            tracksGrid.innerHTML = tracks.map((track, idx) => {
+              const sourceIndex = options.sourceIndices?.[idx] ?? idx;
+              const trackId = track.trackId || track.id || track.videoId || '';
+              const isActiveTrack = state.currentTrack?.trackId === trackId;
+              return `
+              <article data-track-idx="${idx}" data-track-id="${this.escapeHtml(trackId)}" class="glass-card ${isActiveTrack ? 'is-playing' : ''} rounded-2xl px-3 py-2.5 flex items-center gap-3 group cursor-pointer">
+                <span data-track-indicator data-track-id="${this.escapeHtml(trackId)}" data-track-number="${sourceIndex + 1}" class="track-order">${sourceIndex + 1}</span>
                 <img src="${this.escapeHtml(track.artworkMedium || track.artworkLarge)}" alt="" class="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0" />
                 <div class="min-w-0 flex-1">
-                  <h3 class="text-sm font-semibold text-white truncate">
+                  <h3 data-track-title data-track-id="${this.escapeHtml(trackId)}" class="text-sm font-semibold text-white truncate ${isActiveTrack ? 'is-active-track' : ''}">
                     ${track.explicit ? '<span class="inline-flex mr-1 px-1 py-0.5 rounded border border-white/20 text-[9px] text-white/60">E</span>' : ''}
                     ${this.escapeHtml(track.title)}
                   </h3>
@@ -2267,18 +2288,19 @@ import {
                 </div>
                 <span class="font-mono-tech text-[10px] text-white/45 shrink-0">${this.formatTime(track.durationSec)}</span>
                 <div class="relative z-[2] flex items-center gap-1 pointer-events-auto opacity-100 md:opacity-0 md:group-hover:opacity-100 transition">
-                  <button data-action="playlist-up" data-idx="${idx}" class="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/10 ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}" title="Mover para cima">
+                  <button data-action="playlist-up" data-idx="${sourceIndex}" class="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/10 ${sourceIndex === 0 ? 'opacity-30 pointer-events-none' : ''}" title="Mover para cima">
                     <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
                   </button>
-                  <button data-action="playlist-down" data-idx="${idx}" class="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/10 ${idx === tracks.length - 1 ? 'opacity-30 pointer-events-none' : ''}" title="Mover para baixo">
+                  <button data-action="playlist-down" data-idx="${sourceIndex}" class="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/10 ${sourceIndex === playlistTracks.length - 1 ? 'opacity-30 pointer-events-none' : ''}" title="Mover para baixo">
                     <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                   </button>
-                  <button data-action="playlist-remove" data-idx="${idx}" class="p-1.5 rounded-lg text-white/45 hover:text-rose-400 hover:bg-rose-500/10" title="Remover da playlist">
+                  <button data-action="playlist-remove" data-idx="${sourceIndex}" class="p-1.5 rounded-lg text-white/45 hover:text-rose-400 hover:bg-rose-500/10" title="Remover da playlist">
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                   </button>
                 </div>
               </article>
-            `).join('');
+            `;
+            }).join('');
             lucide.createIcons({ root: tracksGrid });
           } else {
           tracksGrid.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 md:gap-4 pb-6';
@@ -2289,7 +2311,7 @@ import {
             const isFav = favIds.has(track.trackId);
 
             return `
-              <article data-track-idx="${idx}" class="glass-card ${isPlayingThis ? 'is-playing' : ''} group rounded-3xl p-3 flex flex-col justify-between cursor-pointer relative">
+              <article data-track-idx="${idx}" data-track-id="${this.escapeHtml(track.trackId || track.id || track.videoId || '')}" class="glass-card ${isPlayingThis ? 'is-playing' : ''} group rounded-3xl p-3 flex flex-col justify-between cursor-pointer relative">
                 <div>
                   <div class="relative w-full aspect-square rounded-2xl overflow-hidden bg-white/5 mb-3 border border-white/10">
                     <img
@@ -2345,6 +2367,7 @@ import {
           }
 
           lucide.createIcons({ root: tracksGrid });
+          this.updateRenderedTrackIndicators();
 
           // Vincula eventos de toque/clique nos cards
           tracksGrid.querySelectorAll('article[data-track-idx]').forEach(card => {
@@ -2357,6 +2380,7 @@ import {
               if (actionBtn) {
                 e.stopPropagation();
                 const action = actionBtn.getAttribute('data-action');
+                const sourceIndex = Number(actionBtn.dataset.idx ?? idx);
                 if (action === 'fav') {
                   this.toggleFavorite(track);
                 } else if (action === 'add-pl') {
@@ -2369,19 +2393,21 @@ import {
                   const playlist = state.playlists.find((item) => item.id === state.activePlaylistId);
                   if (!playlist) return;
                   if (action === 'playlist-remove') {
-                    Storage.removeTrackFromPlaylist(playlist.id, idx);
-                  } else if (action === 'playlist-up' && idx > 0) {
-                    Storage.moveTrackInPlaylist(playlist.id, idx, idx - 1);
-                  } else if (action === 'playlist-down' && idx < tracks.length - 1) {
-                    Storage.moveTrackInPlaylist(playlist.id, idx, idx + 1);
+                    Storage.removeTrackFromPlaylist(playlist.id, sourceIndex);
+                  } else if (action === 'playlist-up' && sourceIndex > 0) {
+                    Storage.moveTrackInPlaylist(playlist.id, sourceIndex, sourceIndex - 1);
+                  } else if (action === 'playlist-down' && sourceIndex < playlist.tracks.length - 1) {
+                    Storage.moveTrackInPlaylist(playlist.id, sourceIndex, sourceIndex + 1);
                   }
                   this.renderCurrentView();
                 } else if (action === 'play') {
                   if (state.currentTrack?.trackId === track.trackId) {
                     AudioEngine.togglePlayPause();
                   } else {
-                    if (options.context === 'favorites' || options.context === 'playlist') {
-                      AudioEngine.playNow(track, tracks);
+                    if (options.context === 'favorites') {
+                      AudioEngine.playNow(track, state.favorites);
+                    } else if (options.context === 'playlist') {
+                      AudioEngine.playNow(track, playlistTracks);
                     } else {
                       AudioEngine.playNow(track);
                     }
@@ -2390,8 +2416,10 @@ import {
                 return;
               }
 
-              if (options.context === 'favorites' || options.context === 'playlist') {
-                AudioEngine.playNow(track, tracks);
+              if (options.context === 'favorites') {
+                AudioEngine.playNow(track, state.favorites);
+              } else if (options.context === 'playlist') {
+                AudioEngine.playNow(track, playlistTracks);
               } else {
                 AudioEngine.playNow(track);
               }
@@ -2507,6 +2535,7 @@ import {
             </section>
             ${albumTracksContent}`;
           lucide.createIcons({ root: content });
+          this.updateRenderedTrackIndicators();
         },
 
         async openArtist({ id = '', name = '' } = {}) {
@@ -2580,7 +2609,116 @@ import {
           this.renderCurrentView();
         },
 
+        normalizeSearchText(value) {
+          return String(value || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+        },
+
+        filterCollectionTracks(tracks) {
+          const source = Array.isArray(tracks) ? tracks : [];
+          const query = this.normalizeSearchText(state.collectionFilter.trim());
+          const matches = source
+            .map((track, index) => ({ track, index }))
+            .filter(({ track }) => !query || [
+              track.title,
+              track.artist,
+              track.album
+            ].some(value => this.normalizeSearchText(value).includes(query)));
+          return {
+            tracks: matches.map(({ track }) => track),
+            sourceIndices: matches.map(({ index }) => index)
+          };
+        },
+
+        collectionNoResultsTitle() {
+          return `Nenhuma música encontrada para '${state.collectionFilter.trim()}'`;
+        },
+
+        updateCollectionFilterControls() {
+          const filter = document.getElementById('collection-filter');
+          const input = document.getElementById('collection-filter-input');
+          const clearButton = document.getElementById('btn-clear-collection-filter');
+          const visible = Boolean(state.collectionFilterContext);
+          filter?.classList.toggle('hidden', !visible);
+          if (input && input.value !== state.collectionFilter) input.value = state.collectionFilter;
+          clearButton?.classList.toggle('hidden', !state.collectionFilter);
+        },
+
+        renderEqBars(paused = false) {
+          return `<span class="eq-bars${paused ? ' is-paused' : ''}" aria-hidden="true"><span></span><span></span><span></span></span>`;
+        },
+
+        updateRenderedTrackIndicators() {
+          const currentId = state.currentTrack?.trackId || state.currentTrack?.id || state.currentTrack?.videoId || '';
+          document.querySelectorAll('[data-track-indicator]').forEach((indicator) => {
+            const active = Boolean(currentId) && indicator.dataset.trackId === String(currentId);
+            indicator.innerHTML = active
+              ? this.renderEqBars(!state.isPlaying)
+              : this.escapeHtml(indicator.dataset.trackNumber || '');
+            indicator.classList.toggle('is-current-track', active);
+            indicator.closest('.queue-track-row, .artist-track-row, #tracks-grid article')
+              ?.classList.toggle('is-playing', active);
+            indicator.setAttribute('aria-label', active
+              ? state.isPlaying ? 'Tocando agora' : 'Pausada'
+              : `Faixa ${indicator.dataset.trackNumber || ''}`);
+          });
+          document.querySelectorAll('[data-track-title]').forEach((title) => {
+            title.classList.toggle(
+              'is-active-track',
+              Boolean(currentId) && title.dataset.trackId === String(currentId)
+            );
+          });
+        },
+
+        showUpNextToast(track) {
+          const toast = document.getElementById('up-next-toast');
+          if (!toast || !track || state.fullscreenOpen || state.repeatMode === 'one') return;
+          document.getElementById('up-next-cover').src =
+            track.artworkMedium || track.artworkLarge || './glassmusic.svg';
+          document.getElementById('up-next-title').textContent = track.title || 'Faixa sem título';
+          document.getElementById('up-next-artist').textContent = track.artist || 'Artista desconhecido';
+          toast.classList.add('is-visible');
+          toast.setAttribute('aria-hidden', 'false');
+        },
+
+        hideUpNextToast() {
+          const toast = document.getElementById('up-next-toast');
+          if (!toast) return;
+          toast.classList.remove('is-visible');
+          toast.setAttribute('aria-hidden', 'true');
+        },
+
+        maybeShowUpNextToast(currentTime, duration) {
+          if (state.repeatMode === 'one' || state.fullscreenOpen) {
+            this.hideUpNextToast();
+            return;
+          }
+          const nextTrack = state.priorityQueue[0] || state.queue[0];
+          const currentId = String(state.currentTrack?.trackId || state.currentTrack?.id || '');
+          if (!nextTrack || !currentId || !Number.isFinite(duration) || duration <= 0) {
+            this.hideUpNextToast();
+            return;
+          }
+          if (currentTime <= 5 || duration - currentTime > 10
+            || state.upNextShownTrackId === currentId) return;
+          state.upNextShownTrackId = currentId;
+          this.showUpNextToast(nextTrack);
+        },
+
         renderCurrentView() {
+          const filterContext = state.currentView === 'favorites'
+            ? 'favorites'
+            : state.currentView === 'playlist-detail' && state.activePlaylistId
+              ? `playlist:${state.activePlaylistId}`
+              : null;
+          if (filterContext !== state.collectionFilterContext) {
+            state.collectionFilter = '';
+            state.collectionFilterContext = filterContext;
+          }
+          this.updateCollectionFilterControls();
+
           const titleEl = document.getElementById('section-title');
           const subEl = document.getElementById('section-subtitle');
           const actionsEl = document.getElementById('section-actions');
@@ -2624,10 +2762,12 @@ import {
               });
             }
             state.displayedTracks = state.favorites;
-            this.renderTracksGrid(state.favorites, {
+            const filtered = this.filterCollectionTracks(state.favorites);
+            const hasFilter = Boolean(state.collectionFilter.trim());
+            this.renderTracksGrid(filtered.tracks, {
               context: 'favorites',
-              emptyTitle: 'Nenhum favorito ainda',
-              emptyDesc: 'Toque no ícone de coração em qualquer música para salvá-la aqui.'
+              emptyTitle: hasFilter ? this.collectionNoResultsTitle() : 'Nenhum favorito ainda',
+              emptyDesc: hasFilter ? '' : 'Toque no ícone de coração em qualquer música para salvá-la aqui.'
             });
             return;
           }
@@ -2758,10 +2898,13 @@ import {
             });
 
             state.displayedTracks = pl.tracks;
-            this.renderTracksGrid(pl.tracks, {
+            const filtered = this.filterCollectionTracks(pl.tracks);
+            const hasFilter = Boolean(state.collectionFilter.trim());
+            this.renderTracksGrid(filtered.tracks, {
               context: 'playlist',
-              emptyTitle: 'Esta playlist está vazia',
-              emptyDesc: 'Clique no ícone de lista (+) em qualquer música para adicioná-la aqui.'
+              sourceIndices: filtered.sourceIndices,
+              emptyTitle: hasFilter ? this.collectionNoResultsTitle() : 'Esta playlist está vazia',
+              emptyDesc: hasFilter ? '' : 'Clique no ícone de lista (+) em qualquer música para adicioná-la aqui.'
             });
           }
         },
@@ -2938,10 +3081,10 @@ import {
           this.updateNowPlayingFavIcons();
 
           // Destaca card ativo na grade
-          document.querySelectorAll('#tracks-grid article').forEach((card, idx) => {
-            const t = state.displayedTracks[idx];
-            card.classList.toggle('is-playing', t && t.trackId === track.trackId);
+          document.querySelectorAll('#tracks-grid article[data-track-id]').forEach((card) => {
+            card.classList.toggle('is-playing', card.dataset.trackId === String(track.trackId || track.id || track.videoId || ''));
           });
+          this.updateRenderedTrackIndicators();
         },
 
         updatePlayStateUI() {
@@ -2967,6 +3110,7 @@ import {
 
           const eq = document.getElementById('desktop-playing-eq');
           if (eq) eq.classList.toggle('paused', !state.isPlaying);
+          this.updateRenderedTrackIndicators();
         },
 
         updateBackendStatusUI() {
@@ -3074,6 +3218,7 @@ import {
         // Controle do Player Expansível em Tela Cheia
         setFullscreenOpen(isOpen) {
           state.fullscreenOpen = isOpen;
+          if (isOpen) this.hideUpNextToast();
           const fsEl = document.getElementById('mobile-fullscreen-player');
           fsEl.classList.toggle('closed', !isOpen);
           fsEl.classList.toggle('open', isOpen);
@@ -3229,6 +3374,25 @@ import {
           UI.loadExploreTracks(DISCOVERY_CHIPS[0].query, 'Em Alta Agora', DISCOVERY_CHIPS[0].category);
         });
 
+        const collectionFilterInput = document.getElementById('collection-filter-input');
+        const clearCollectionFilter = document.getElementById('btn-clear-collection-filter');
+        collectionFilterInput.addEventListener('input', () => {
+          state.collectionFilter = collectionFilterInput.value;
+          UI.updateCollectionFilterControls();
+          UI.renderCurrentView();
+        });
+        collectionFilterInput.addEventListener('keydown', event => event.stopPropagation());
+        clearCollectionFilter.addEventListener('click', () => {
+          state.collectionFilter = '';
+          collectionFilterInput.value = '';
+          UI.updateCollectionFilterControls();
+          UI.renderCurrentView();
+          collectionFilterInput.focus();
+        });
+
+        document.getElementById('btn-up-next-skip').addEventListener('click', () => AudioEngine.nextTrack());
+        document.getElementById('btn-close-up-next').addEventListener('click', () => UI.hideUpNextToast());
+
         // Controles de Reprodução Desktop
         document.getElementById('btn-desktop-play').addEventListener('click', () => AudioEngine.togglePlayPause());
         document.getElementById('btn-desktop-next').addEventListener('click', () => AudioEngine.nextTrack());
@@ -3247,6 +3411,7 @@ import {
           AudioEngine.seekToPercent(parseFloat(event.target.value));
         });
         window.addEventListener('keydown', (event) => {
+          if (event.target?.closest?.('#collection-filter-input')) return;
           if (event.key === 'Escape' && state.isMiniPlayer) {
             void UI.setMiniPlayer(false);
           }
@@ -3404,6 +3569,7 @@ import {
           if (state.repeatMode === 'one') {
             AudioEngine.cancelCrossfade();
             AudioEngine.prefetchedTrackId = null;
+            UI.hideUpNextToast();
           }
           UI.updateRepeatModeUI();
 
